@@ -3,7 +3,7 @@ import type { CheckOptions, Issue, Provider, RawGrammarError, RawSpellingError }
 import { nfcRangeMapper } from "../offsets";
 import { toIssue } from "../types";
 import { ENGINE_DATA, ENGINE_SCRIPTS } from "../engine/files";
-import { enginePath, isEngineInstalled } from "../engine/installer";
+import { readVerifiedEngine } from "../engine/installer";
 import { EngineRunner } from "../engine/runner";
 
 const UNLOADED_MESSAGE = "The Grammalecte engine was unloaded.";
@@ -52,23 +52,16 @@ export class JsProvider implements Provider {
 	}
 
 	private async doLoad(): Promise<void> {
-		const installed = await isEngineInstalled(this.plugin);
+		// Throws when the engine is missing or any file differs from its install record.
+		const files = await readVerifiedEngine(this.plugin);
 		this.assertNotUnloaded();
-		if (!installed) {
-			throw new Error("The Grammalecte engine is not installed. Install it from the plugin settings.");
-		}
-		const adapter = this.plugin.app.vault.adapter;
-		const sources: string[] = [];
-		for (const file of ENGINE_SCRIPTS) {
-			sources.push(await adapter.read(enginePath(this.plugin, file)));
-			this.assertNotUnloaded();
-		}
+		const decoder = new TextDecoder();
+		const text = (file: string): string => decoder.decode(files[file]);
+		const sources = ENGINE_SCRIPTS.map(text);
 		const data: Record<string, string> = {};
 		for (const file of ENGINE_DATA) {
 			const name = file.split("/").pop();
-			if (!name) continue;
-			data[name] = await adapter.read(enginePath(this.plugin, file));
-			this.assertNotUnloaded();
+			if (name) data[name] = text(file);
 		}
 		await this.runner.load(sources, data);
 	}

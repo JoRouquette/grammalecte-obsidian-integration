@@ -49,11 +49,30 @@ export function nfcRangeMapper(paragraph: string): (start: number, end: number) 
 		rebuilt += composed;
 		origin += cluster.length;
 	}
-	if (rebuilt !== normalized) return () => null;
+	if (rebuilt !== normalized) {
+		console.debug("Grammalecte: a paragraph could not be mapped back after normalization; its findings are dropped.");
+		return () => null;
+	}
 
 	return (start, end) => {
 		const from = origStarts[start] ?? paragraph.length;
 		const to = end > start ? (origEnds[end - 1] ?? paragraph.length) : (origStarts[end] ?? paragraph.length);
 		return [from, Math.max(from, to)];
 	};
+}
+
+/** Cuts `text` to at most `max` UTF-16 units without leaving half of a surrogate pair at the end. */
+export function truncateText(text: string, max: number): string {
+	if (text.length <= max) return text;
+	const cut = text.slice(0, max);
+	const last = cut.charCodeAt(cut.length - 1);
+	return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+}
+
+/**
+ * Replaces each lone surrogate with U+FFFD, one for one, so the text can be
+ * URL-encoded and every offset in it keeps its meaning.
+ */
+export function wellFormed(text: string): string {
+	return text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, (match) => (match.length === 2 ? match : "\uFFFD"));
 }

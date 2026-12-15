@@ -1,27 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const installed = vi.hoisted(() => ({
-	release: null as null | ((value: boolean) => void),
+	release: null as null | (() => void),
 }));
 
 vi.mock("../src/engine/installer", () => ({
-	isEngineInstalled: () =>
-		new Promise<boolean>((resolve) => {
-			installed.release = resolve;
+	readVerifiedEngine: () =>
+		new Promise<Record<string, Uint8Array>>((resolve) => {
+			// Every engine file reads as an empty one.
+			installed.release = () => resolve(new Proxy({}, { get: () => new Uint8Array() }));
 		}),
-	enginePath: (_plugin: unknown, file: string) => file,
 }));
 
 import { ENGINE_CHECK_TIMEOUT_MS } from "../src/engine/runner";
 import { JsProvider } from "../src/providers/js";
 
 function releaseInstall(): void {
-	installed.release?.(true);
+	installed.release?.();
 }
 
 let workers = 0;
 /** When true, "check" requests are never answered. */
 let hangChecks = false;
+/** When true, "load" requests are never answered. */
+let hangLoads = false;
 
 class FakeWorker {
 	onmessage: ((event: MessageEvent) => void) | null = null;
@@ -31,6 +33,7 @@ class FakeWorker {
 	}
 	postMessage(message: { id: number; action: string }): void {
 		if (message.action === "check" && hangChecks) return;
+		if (message.action === "load" && hangLoads) return;
 		const result = message.action === "load" ? "1.0" : [];
 		queueMicrotask(() => this.onmessage?.({ data: { id: message.id, ok: true, result } } as MessageEvent));
 	}
@@ -40,6 +43,7 @@ class FakeWorker {
 beforeEach(() => {
 	workers = 0;
 	hangChecks = false;
+	hangLoads = false;
 	installed.release = null;
 	vi.stubGlobal("window", globalThis);
 	vi.stubGlobal("Worker", FakeWorker);
@@ -51,43 +55,32 @@ afterEach(() => {
 });
 
 describe("JsProvider", () => {
-	it("does not leave an orphan worker when unloaded while loading", async () => {
-		let releaseRead: () => void = () => {};
-		const read = vi.fn(
-			() =>
-				new Promise<string>((resolve) => {
-					releaseRead = () => resolve("");
-				}),
-		);
-		const plugin = { app: { vault: { adapter: { read } } } };
-		const provider = new JsProvider(plugin as never);
+	it("does not start a worker when unloaded while the engine files are being verified", async () => {
+		const provider = new JsProvider({} as never);
 		const check = provider.load().then(
 			() => "resolved",
 			(error: Error) => error.message,
 		);
 		await vi.waitFor(() => expect(installed.release).not.toBeNull());
-		releaseInstall();
-		await vi.waitFor(() => expect(read).toHaveBeenCalled());
 		provider.unload();
-		releaseRead();
+		releaseInstall();
 		expect(await check).toMatch(/unloaded/i);
-		expect(read).toHaveBeenCalledTimes(1);
 		expect(workers).toBe(0);
 	});
 
-	it("stops before reading files when unloaded during the install check", async () => {
-		const read = vi.fn(() => Promise.resolve(""));
-		const provider = new JsProvider({ app: { vault: { adapter: { read } } } } as never);
-		const check = provider.load().then(
+	it("leaves no worker behind when unloaded while the engine is loading", async () => {
+		hangLoads = true;
+		const provider = new JsProvider({} as never);
+		const load = provider.load().then(
 			() => "resolved",
 			(error: Error) => error.message,
 		);
 		await vi.waitFor(() => expect(installed.release).not.toBeNull());
-		provider.unload();
 		releaseInstall();
-		expect(await check).toMatch(/unloaded/i);
-		expect(read).not.toHaveBeenCalled();
-		expect(workers).toBe(0);
+		await vi.waitFor(() => expect(workers).toBe(1));
+		provider.unload();
+		expect(await load).toMatch(/unloaded/i);
+		expect(provider.describe()).toContain("Bundled JavaScript engine");
 	});
 
 	it("refuses to load again after unload", async () => {
