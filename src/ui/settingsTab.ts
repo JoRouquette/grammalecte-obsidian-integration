@@ -228,7 +228,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 	private engineSettings(): void {
 		const setting = new Setting(this.containerEl)
 			.setName("Grammalecte engine")
-			.setDesc("Downloads the official JavaScript engine (~9 MB) into the plugin folder. Checked entirely on your device.");
+			.setDesc("Downloads the official JavaScript engine (~9 MB) into the plugin folder. Checking then runs locally, in a worker.");
 
 		const status = this.containerEl.createEl("p", { cls: "setting-item-description grammalecte-help" });
 		const refreshStatus = async () => {

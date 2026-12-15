@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'fs';
+import { readFileSync, realpathSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -28,6 +28,10 @@ export function bumpVersion(targetVersion, dir = '.') {
 	}
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+const isMain =
+	process.argv[1] !== undefined &&
+	realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+
+if (isMain) {
 	bumpVersion(process.env.npm_package_version);
 }
