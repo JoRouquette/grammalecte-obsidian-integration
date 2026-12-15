@@ -64,10 +64,10 @@ describe("maskMarkdown positions", () => {
 		expect(indexOfIn(masked, "mon alias")).toBe(source.indexOf("mon alias"));
 	});
 
-	it("leaves a plain wikilink target and an embed label at their original index", () => {
+	it("leaves an embed caption and an image label at their original index, and blanks plain targets", () => {
 		const source = "[[Titre]] puis ![[Image|légende]] puis ![texte alt](img.png)";
 		const masked = maskMarkdown(source);
-		expect(indexOfIn(masked, "Titre")).toBe(source.indexOf("Titre"));
+		expect(masked).not.toContain("Titre");
 		expect(indexOfIn(masked, "légende")).toBe(source.indexOf("légende"));
 		expect(indexOfIn(masked, "texte alt")).toBe(source.indexOf("texte alt"));
 		expect(masked).not.toContain("Image");
@@ -121,5 +121,94 @@ describe("maskMarkdown positions", () => {
 	it("does not take an inline triple backtick with a backtick in its info string for a fence", () => {
 		const source = "```code``` reste visible.";
 		expect(maskMarkdown(source)).toContain("reste visible.");
+	});
+});
+
+describe("maskMarkdown protected zones", () => {
+	function expectBlanked(source: string, hidden: string[], kept: string[] = []): void {
+		const masked = maskMarkdown(source);
+		expect(masked).toHaveLength(source.length);
+		for (const word of hidden) expect(masked).not.toContain(word);
+		for (const word of kept) expect(masked).toContain(word);
+	}
+
+	it("never exposes the target of a wikilink", () => {
+		expectBlanked("Voir [[Compte rendu reunion]] hier", ["reunion", "Compte"], ["Voir", "hier"]);
+	});
+
+	it("never exposes an embedded file name or a heading anchor", () => {
+		expectBlanked("![[Capture d'ecran.png]] et [[Note#Section ecrite]] et [[#Titre local]]", [
+			"ecran",
+			"Note",
+			"Section",
+			"Titre",
+		]);
+	});
+
+	it("keeps only the alias of a wikilink with one", () => {
+		expectBlanked("Voir [[Note#Section|mon alias]] ici", ["Note", "Section"], ["mon alias"]);
+	});
+
+	it("blanks callout types, footnote labels and link reference definitions", () => {
+		expectBlanked("> [!warning] Attention ici\n> suite", ["warning"], ["Attention ici", "suite"]);
+		expectBlanked("Un fait[^note] connu.\n\n[^note]: La note elle-même.", ["^note"], ["La note elle-même."]);
+		expectBlanked("Texte.\n\n[ref]: https://exemple.fr/page \"Titre\"\n", ["ref", "exemple", "Titre"], ["Texte."]);
+	});
+
+	it("blanks code fenced inside a nested list and indented code blocks", () => {
+		expectBlanked("- liste\n    ```js\n    const secret = 1;\n    ```\n- suite", ["secret"], ["suite"]);
+		expectBlanked("Paragraphe.\n\n    du_code_indente(1)\n\nAprès.", ["du_code_indente"], ["Paragraphe.", "Après."]);
+	});
+
+	it("does not take a nested list item for an indented code block", () => {
+		expectBlanked("- parent\n\n    enfant du parent\n", [], ["enfant du parent"]);
+	});
+
+	it("blanks frontmatter that ends the document without a newline", () => {
+		expectBlanked("---\ntitle: Essai\n---", ["title", "Essai"]);
+	});
+});
+
+describe("maskMarkdown block edges", () => {
+	it("does not treat a fence indented by four spaces outside a list as a fence", () => {
+		const source = "Exemple :\n\n    ```js\n    foo()\n\nSuite du texte avec des fautes.";
+		const masked = assertSameLength(source);
+		expect(masked).toContain("Suite du texte avec des fautes.");
+	});
+
+	it("still masks a fence nested in a list item", () => {
+		const source = "- item\n    ```js\n    foo()\n    ```\nFin du texte.";
+		const masked = assertSameLength(source);
+		expect(masked).not.toContain("foo()");
+		expect(masked).toContain("Fin du texte.");
+	});
+
+	it("keeps checking a paragraph of a list item that follows a lazy continuation", () => {
+		const source = "- item\nsuite paresseuse\n\n    second paragraphe de l'item";
+		expect(assertSameLength(source)).toContain("second paragraphe de l'item");
+	});
+
+	it("masks a nested fence that follows a lazy continuation line", () => {
+		const source = "- item\nsuite paresseuse\n    ```js\n    foo()\n    ```\nFin du texte.";
+		const masked = assertSameLength(source);
+		expect(masked).not.toContain("foo()");
+		expect(masked).toContain("Fin du texte.");
+	});
+
+	it("keeps checking a sub-list that follows a second paragraph of an item", () => {
+		const source = "- item\n\n  deuxième paragraphe\n\n    - sous-élément à vérifier";
+		expect(assertSameLength(source)).toContain("sous-élément à vérifier");
+	});
+
+	it("does not close a fence on a much more indented fence line", () => {
+		const source = "```md\n- item\n    ```js\n    foo()\n    ```\n```\nFin du texte.";
+		const masked = assertSameLength(source);
+		expect(masked).not.toContain("foo()");
+		expect(masked).toContain("Fin du texte.");
+	});
+	it("masks the type of a nested callout", () => {
+		const masked = assertSameLength("> > [!faq] Question ouverte");
+		expect(masked).not.toContain("faq");
+		expect(masked).toContain("Question ouverte");
 	});
 });
