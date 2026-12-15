@@ -4,6 +4,8 @@ export interface GrammalecteSettings {
 	provider: ProviderId;
 	localServerUrl: string;
 	remoteServerUrl: string;
+	/** Lets a server URL use plain HTTP towards a host other than this machine. */
+	allowInsecureHttp: boolean;
 	checkAsYouType: boolean;
 	debounceMs: number;
 	checkGrammar: boolean;
@@ -22,9 +24,12 @@ export interface GrammalecteSettings {
 
 export const DEFAULT_SETTINGS: GrammalecteSettings = {
 	provider: "local",
-	localServerUrl: "http://localhost:8080",
+	// A dedicated, uncommon port, so another local service is never mistaken for the server.
+	localServerUrl: "http://localhost:47480",
 	remoteServerUrl: "",
-	checkAsYouType: true,
+	allowInsecureHttp: false,
+	// Off by default: nothing is sent to any server until the user asks for a check.
+	checkAsYouType: false,
 	debounceMs: 1200,
 	checkGrammar: true,
 	checkSpelling: true,

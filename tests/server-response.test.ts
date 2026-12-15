@@ -12,7 +12,7 @@ function reply(json: unknown, status = 200): void {
 }
 
 function provider(): ServerProvider {
-	return new ServerProvider("http://srv", "local");
+	return new ServerProvider("https://srv", "local");
 }
 
 const grammarError = { nStart: 0, nEnd: 3, sLineId: "1", sRuleId: "r", sType: "t", sMessage: "m", aSuggestions: ["a"] };
@@ -132,7 +132,7 @@ describe("ServerProvider timeout", () => {
 				(error: Error) => error.message,
 			);
 		await vi.advanceTimersByTimeAsync(15_001);
-		expect(await outcome).toBe("http://srv did not answer within 15 s.");
+		expect(await outcome).toBe("https://srv did not answer within 15 s.");
 	});
 
 	it("does not fire when the server answers in time", async () => {

@@ -3,6 +3,7 @@ import type { EditorView } from "@codemirror/view";
 import type GrammalectePlugin from "../main";
 import { applyIssueReplacement } from "./apply";
 import type { Issue } from "../types";
+import { safeDocumentationUrl } from "../url";
 
 function applySuggestion(view: EditorView, issue: Issue, replacement: string): void {
 	if (!applyIssueReplacement(view, issue, replacement)) {
@@ -57,13 +58,13 @@ export async function showIssueMenu(
 				}),
 		);
 	}
-	if (issue.url) {
-		const url = issue.url;
+	const url = safeDocumentationUrl(issue.url);
+	if (url) {
 		menu.addItem((item) =>
 			item
 				.setTitle("Learn more")
 				.setIcon("external-link")
-				.onClick(() => window.open(url, "_blank")),
+				.onClick(() => window.open(url, "_blank", "noopener,noreferrer")),
 		);
 	}
 

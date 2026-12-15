@@ -13,7 +13,7 @@ import {
 // The provider schedules its timeout with `window` timers; in Node `window` is the global object.
 vi.stubGlobal("window", globalThis);
 
-const BASE_URL = "http://grammalecte.test:8080";
+const BASE_URL = "https://grammalecte.test:8080";
 const options = { grammar: true, spelling: true, gcOptions: {} };
 
 function grammarError(text: string, word: string, extra: Partial<RawGrammarError> = {}): RawGrammarError {

@@ -2,6 +2,7 @@ import { requestUrl } from "obsidian";
 import type { CheckOptions, Issue, Provider, RawGrammarError, RawSpellingError } from "../types";
 import { codePointToUtf16 } from "../offsets";
 import { paragraphOffsets, toIssue } from "../types";
+import { checkServerUrl, resolveServerUrl } from "../url";
 
 /** How long a request may take before it is abandoned. */
 export const SERVER_TIMEOUT_MS = 15_000;
@@ -34,18 +35,17 @@ export class ServerProvider implements Provider {
 	constructor(
 		private readonly baseUrl: string,
 		id: "local" | "remote",
+		private readonly allowInsecureHttp = false,
 	) {
 		this.id = id;
 	}
 
 	describe(): string {
-		return `Grammalecte server at ${this.baseUrl || "(no URL configured)"}`;
+		const check = checkServerUrl(this.baseUrl);
+		return `Grammalecte server at ${check.status === "invalid" ? "(no valid URL configured)" : check.url}`;
 	}
 
 	async load(): Promise<void> {
-		if (!this.baseUrl) {
-			throw new Error("No server URL configured.");
-		}
 		await this.version();
 	}
 
@@ -162,18 +162,20 @@ export class ServerProvider implements Provider {
 	}
 
 	private async post(path: string, params: Record<string, string>): Promise<ServerResponse> {
+		// Validated on every request, so no path (check, suggest, test) can skip it.
+		const baseUrl = resolveServerUrl(this.baseUrl, this.allowInsecureHttp);
 		let timer: number | undefined;
 		let timedOut = false;
 		const timeout = new Promise<never>((_, reject) => {
 			timer = window.setTimeout(() => {
 				timedOut = true;
-				reject(new Error(`${this.baseUrl} did not answer within ${SERVER_TIMEOUT_MS / 1000} s.`));
+				reject(new Error(`${baseUrl} did not answer within ${SERVER_TIMEOUT_MS / 1000} s.`));
 			}, SERVER_TIMEOUT_MS);
 		});
 		let response;
 		try {
 			const request = requestUrl({
-				url: `${this.baseUrl}${path}`,
+				url: `${baseUrl}${path}`,
 				method: "POST",
 				contentType: "application/x-www-form-urlencoded; charset=UTF-8",
 				body: formEncode(params),
@@ -184,18 +186,18 @@ export class ServerProvider implements Provider {
 			response = await Promise.race([request, timeout]);
 		} catch (error) {
 			if (timedOut) throw error;
-			throw new Error(`Cannot reach ${this.baseUrl}: ${error instanceof Error ? error.message : String(error)}`);
+			throw new Error(`Cannot reach ${baseUrl}: ${error instanceof Error ? error.message : String(error)}`);
 		} finally {
 			window.clearTimeout(timer);
 		}
 		if (response.status >= 400) {
-			throw new Error(`${this.baseUrl} answered HTTP ${response.status}.`);
+			throw new Error(`${baseUrl} answered HTTP ${response.status}.`);
 		}
 		let json: unknown;
 		try {
 			json = response.json;
 		} catch {
-			throw new Error(`${this.baseUrl} did not return JSON; is it a Grammalecte server?`);
+			throw new Error(`${baseUrl} did not return JSON; is it a Grammalecte server?`);
 		}
 		if (!isRecord(json)) throw this.unexpected("not a JSON object");
 		return json;

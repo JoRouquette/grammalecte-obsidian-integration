@@ -78,10 +78,37 @@ function __suggest (word) {
 return { init: __init, check: __check, suggest: __suggest };
 `;
 
-/** Worker bootstrap: builds the engine from sources sent by the main thread. */
+/**
+ * Worker bootstrap: builds the engine from sources sent by the main thread.
+ *
+ * Before any engine code is evaluated, the network entry points of the worker
+ * scope are replaced by functions that throw. This shrinks the surface a
+ * tampered engine could use to send text out; it is not a security boundary
+ * (other channels such as nested workers or indexedDB remain), so the
+ * installer's integrity checks are what protect the engine itself.
+ */
 export const ENGINE_WORKER = String.raw`
 "use strict";
 var __api = null;
+
+(function __disableNetwork (scope) {
+	var blocked = function () {
+		throw new Error("Network access is disabled in the Grammalecte worker.");
+	};
+	function lock (target, name) {
+		try {
+			Object.defineProperty(target, name, { value: blocked, writable: false, configurable: false });
+		} catch (e) {
+			try { target[name] = blocked; } catch (e2) { /* best effort */ }
+		}
+	}
+	["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "importScripts"].forEach(function (name) {
+		lock(scope, name);
+	});
+	if (scope.navigator) {
+		lock(scope.navigator, "sendBeacon");
+	}
+})(self);
 
 self.onmessage = function (event) {
 	var msg = event.data;

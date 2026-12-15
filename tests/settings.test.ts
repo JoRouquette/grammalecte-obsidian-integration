@@ -33,6 +33,7 @@ describe("sanitizeSettings", () => {
 			provider: "js",
 			localServerUrl: "http://example:1",
 			remoteServerUrl: "https://remote",
+			allowInsecureHttp: true,
 			checkAsYouType: false,
 			debounceMs: 2000,
 			checkGrammar: false,
