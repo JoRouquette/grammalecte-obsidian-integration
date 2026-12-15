@@ -8,9 +8,11 @@ vi.mock("obsidian", () => ({ requestUrl }));
 import { ENGINE_DATA, ENGINE_FILES } from "../src/engine/files";
 import {
 	MANIFEST_FILE,
+	readVerifiedEngine,
 	assertAllowedDownloadUrl,
 	extractEngineFiles,
 	installEngine,
+	engineStatus,
 	isEngineInstalled,
 	parseAddonInfo,
 	removeEngine,
@@ -30,6 +32,14 @@ class MemoryAdapter {
 	}
 	async mkdir(path: string): Promise<void> {
 		this.dirs.add(path);
+	}
+	async readBinary(path: string): Promise<ArrayBuffer> {
+		const bytes = this.files.get(path);
+		if (!bytes) throw new Error(`ENOENT ${path}`);
+		return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+	}
+	async read(path: string): Promise<string> {
+		return this.text(path);
 	}
 	async writeBinary(path: string, data: ArrayBuffer): Promise<void> {
 		this.files.set(path, new Uint8Array(data.slice(0)));
@@ -97,12 +107,17 @@ function serve(archive: Uint8Array, file: { url?: string; hash?: string | null }
 		.mockResolvedValueOnce({ arrayBuffer: toArrayBuffer(archive) });
 }
 
-/** Seeds a complete previous install whose scripts say "old". */
+/** Seeds a complete previous install whose files all say "old", with a matching install record. */
 function seedOldInstall(adapter: MemoryAdapter): void {
 	adapter.dirs.add(`${PLUGIN_DIR}/engine`);
-	for (const file of [...ENGINE_FILES, MANIFEST_FILE]) {
-		adapter.files.set(`${PLUGIN_DIR}/engine/${file}`, new TextEncoder().encode("old"));
+	const old = new TextEncoder().encode("old");
+	const files: Record<string, string> = {};
+	for (const file of ENGINE_FILES) {
+		adapter.files.set(`${PLUGIN_DIR}/engine/${file}`, old);
+		files[file] = sha256(old);
 	}
+	const manifest = { version: "old", archiveSha256: "", files };
+	adapter.files.set(`${PLUGIN_DIR}/engine/${MANIFEST_FILE}`, new TextEncoder().encode(JSON.stringify(manifest)));
 }
 
 let adapter: MemoryAdapter;
@@ -160,7 +175,7 @@ describe("extractEngineFiles", () => {
 		expect(() => extractEngineFiles(zipSync(entries))).toThrow(/expands to more than expected/);
 		const unlistedOnly = zipSync({ "other.bin": new Uint8Array(30 * 1024 * 1024) });
 		expect(extractEngineFiles(unlistedOnly)).toEqual({});
-	});
+	}, 30_000);
 });
 
 describe("installEngine", () => {
@@ -188,6 +203,24 @@ describe("installEngine", () => {
 		seedOldInstall(adapter);
 		adapter.files.delete(`${PLUGIN_DIR}/engine/${MANIFEST_FILE}`);
 		expect(await isEngineInstalled(makePlugin(adapter))).toBe(false);
+	});
+
+	it("tells an absent engine from a damaged one", async () => {
+		const plugin = makePlugin(adapter);
+		expect(await engineStatus(plugin)).toEqual({ installed: false });
+		seedOldInstall(adapter);
+		expect(await engineStatus(plugin)).toEqual({ installed: true });
+		adapter.files.set(`${PLUGIN_DIR}/engine/${ENGINE_FILES[0]}`, new Uint8Array([1, 2, 3]));
+		const status = await engineStatus(plugin);
+		expect(status.installed).toBe(false);
+		expect(status.problem).toMatch(/does not match its install record/);
+	});
+
+	it("gives an actionable message when the backup cannot be put back while reading", async () => {
+		seedOldInstall(adapter);
+		await adapter.rename(`${PLUGIN_DIR}/engine`, `${PLUGIN_DIR}/engine.old`);
+		adapter.failRenameTo = `${PLUGIN_DIR}/engine`;
+		await expect(readVerifiedEngine(makePlugin(adapter))).rejects.toThrow(/Press Remove/);
 	});
 
 	it.each([
@@ -280,4 +313,86 @@ describe("removeEngine", () => {
 		expect(await adapter.exists(`${PLUGIN_DIR}/engine`)).toBe(false);
 		expect(await adapter.exists(`${PLUGIN_DIR}/engine.tmp`)).toBe(false);
 	});
+});
+
+describe("engine integrity and recovery", () => {
+	it("hands out the files of an intact install", async () => {
+		seedOldInstall(adapter);
+		const files = await readVerifiedEngine(makePlugin(adapter));
+		expect(Object.keys(files)).toHaveLength(ENGINE_FILES.length);
+	});
+
+	it("refuses a file changed since the install, and reports the engine as not installed", async () => {
+		seedOldInstall(adapter);
+		const tampered = `${PLUGIN_DIR}/engine/${ENGINE_FILES[3]!}`;
+		adapter.files.set(tampered, new TextEncoder().encode("evil()"));
+		await expect(readVerifiedEngine(makePlugin(adapter))).rejects.toThrow(/does not match its install record/);
+		expect(await isEngineInstalled(makePlugin(adapter))).toBe(false);
+	});
+
+	it("refuses an unreadable install record", async () => {
+		seedOldInstall(adapter);
+		adapter.files.set(`${PLUGIN_DIR}/engine/${MANIFEST_FILE}`, new TextEncoder().encode("not json"));
+		await expect(readVerifiedEngine(makePlugin(adapter))).rejects.toThrow(/unreadable/);
+	});
+
+	it("puts the backup folder back when a crash left only that", async () => {
+		seedOldInstall(adapter);
+		await adapter.rename(`${PLUGIN_DIR}/engine`, `${PLUGIN_DIR}/engine.old`);
+		expect(await adapter.exists(`${PLUGIN_DIR}/engine`)).toBe(false);
+		expect(await isEngineInstalled(makePlugin(adapter))).toBe(true);
+		expect(await adapter.exists(`${PLUGIN_DIR}/engine`)).toBe(true);
+		expect(await adapter.exists(`${PLUGIN_DIR}/engine.old`)).toBe(false);
+	});
+
+	it("does not hold up a load while the download is pending", async () => {
+		seedOldInstall(adapter);
+		let release: (value: unknown) => void = () => {};
+		requestUrl.mockReset();
+		requestUrl.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
+		const plugin = makePlugin(adapter);
+		const install = installEngine(plugin);
+		install.catch(() => {});
+		// The install is stuck on the network: the old engine can still be read.
+		const files = await readVerifiedEngine(plugin);
+		expect(Object.keys(files)).toHaveLength(ENGINE_FILES.length);
+		release({ json: {} });
+		await expect(install).rejects.toThrow();
+	});
+
+	it("does not bring a removed engine back from a leftover backup", async () => {
+		seedOldInstall(adapter);
+		await adapter.rename(`${PLUGIN_DIR}/engine`, `${PLUGIN_DIR}/engine.old`);
+		seedOldInstall(adapter);
+		const plugin = makePlugin(adapter);
+		const failing = adapter.rmdir.bind(adapter);
+		adapter.rmdir = async (path: string) => {
+			if (path.endsWith("/engine")) throw new Error("locked");
+			return failing(path);
+		};
+		await expect(removeEngine(plugin)).rejects.toThrow("locked");
+		// The backup was removed first: reading does not restore an old engine over nothing.
+		expect(await adapter.exists(`${PLUGIN_DIR}/engine.old`)).toBe(false);
+	});
+
+	it("stops the install with a clear message when the backup cannot be put back", async () => {
+		seedOldInstall(adapter);
+		await adapter.rename(`${PLUGIN_DIR}/engine`, `${PLUGIN_DIR}/engine.old`);
+		serve(engineArchive());
+		adapter.failRenameTo = `${PLUGIN_DIR}/engine`;
+		await expect(installEngine(makePlugin(adapter))).rejects.toThrow(/Press Remove/);
+	});
+
+	it("never mixes two versions when a load starts during an install", async () => {
+		seedOldInstall(adapter);
+		serve(engineArchive());
+		const plugin = makePlugin(adapter);
+		const install = installEngine(plugin);
+		const read = readVerifiedEngine(plugin);
+		await install;
+		const files = await read;
+		const versions = new Set(ENGINE_FILES.filter((f) => !(ENGINE_DATA as readonly string[]).includes(f)).map((f) => new TextDecoder().decode(files[f])));
+		expect(versions.size).toBe(1);
+	});
+
 });

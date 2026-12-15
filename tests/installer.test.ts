@@ -30,6 +30,18 @@ class MemoryAdapter {
 		return Promise.resolve();
 	}
 
+	readBinary(path: string): Promise<ArrayBuffer> {
+		const bytes = this.files.get(path);
+		if (!bytes) return Promise.reject(new Error(`ENOENT ${path}`));
+		return Promise.resolve(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+	}
+
+	read(path: string): Promise<string> {
+		const bytes = this.files.get(path);
+		if (!bytes) return Promise.reject(new Error(`ENOENT ${path}`));
+		return Promise.resolve(new TextDecoder().decode(bytes));
+	}
+
 	writeBinary(path: string, data: ArrayBuffer): Promise<void> {
 		this.mutations.push(`write ${path}`);
 		this.files.set(path, new Uint8Array(data.slice(0)));
