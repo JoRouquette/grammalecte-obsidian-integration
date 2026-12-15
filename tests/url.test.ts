@@ -10,7 +10,7 @@ describe("checkServerUrl", () => {
 		});
 	});
 
-	it.each(["http://localhost:47480", "http://127.0.0.1:8080", "http://127.5.6.7", "http://[::1]:8080"])(
+	it.each(["http://localhost:8080", "http://127.0.0.1:8080", "http://127.5.6.7", "http://[::1]:8080"])(
 		"accepts plain http on %s",
 		(raw) => {
 			expect(checkServerUrl(raw).status).toBe("ok");
@@ -89,9 +89,9 @@ describe("safeDocumentationUrl", () => {
 });
 
 describe("default settings", () => {
-	it("do not send anything until asked and use a dedicated local port", () => {
+	it("do not send anything until asked and default to the local Grammalecte server", () => {
 		expect(DEFAULT_SETTINGS.checkAsYouType).toBe(false);
-		expect(DEFAULT_SETTINGS.localServerUrl).toBe("http://localhost:47480");
+		expect(DEFAULT_SETTINGS.localServerUrl).toBe("http://localhost:8080");
 		expect(DEFAULT_SETTINGS.allowInsecureHttp).toBe(false);
 	});
 });

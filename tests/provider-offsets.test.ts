@@ -38,7 +38,7 @@ describe("ServerProvider offsets", () => {
 			status: 200,
 			json: { data: [{ iParagraph: 1, lGrammarErrors: [], lSpellingErrors: [spelling(6, 10, "mare")] }] },
 		});
-		const provider = new ServerProvider("http://127.0.0.1:47480", "local");
+		const provider = new ServerProvider("http://127.0.0.1:8080", "local");
 		const issues = await provider.check(text, options);
 		expect(issues).toHaveLength(1);
 		expect(text.slice(issues[0]!.from, issues[0]!.to)).toBe("mare");
@@ -50,7 +50,7 @@ describe("ServerProvider offsets", () => {
 			status: 200,
 			json: { data: [{ iParagraph: 2, lSpellingErrors: [spelling(4, 8, "mare")] }] },
 		});
-		const provider = new ServerProvider("http://127.0.0.1:47480", "local");
+		const provider = new ServerProvider("http://127.0.0.1:8080", "local");
 		const issues = await provider.check(text, options);
 		expect(text.slice(issues[0]!.from, issues[0]!.to)).toBe("mare");
 	});

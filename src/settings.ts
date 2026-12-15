@@ -24,8 +24,8 @@ export interface GrammalecteSettings {
 
 export const DEFAULT_SETTINGS: GrammalecteSettings = {
 	provider: "local",
-	// A dedicated, uncommon port, so another local service is never mistaken for the server.
-	localServerUrl: "http://localhost:47480",
+	// The default port of the Grammalecte server.
+	localServerUrl: "http://localhost:8080",
 	remoteServerUrl: "",
 	allowInsecureHttp: false,
 	// Off by default: nothing is sent to any server until the user asks for a check.

@@ -146,7 +146,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 			.setDesc(desc)
 			.addText((text) => {
 				text
-					.setPlaceholder("http://localhost:47480")
+					.setPlaceholder("http://localhost:8080")
 					.setValue(typed)
 					.onChange((value) => {
 						typed = value;
@@ -183,7 +183,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		if (key === "localServerUrl") {
 			const help = this.containerEl.createEl("p", { cls: "setting-item-description grammalecte-help" });
 			help.setText(
-				"Start the server with: python3 grammalecte-server.py -p 47480 (from the Grammalecte Python package).",
+				"Start the server with: python3 grammalecte-server.py -p 8080 (from the Grammalecte Python package).",
 			);
 		}
 	}
