@@ -41,10 +41,10 @@ describe("ServerProvider URL validation", () => {
 
 	it("sends to https and loopback http without confirmation", async () => {
 		await new ServerProvider("https://example.org/", "remote").version();
-		await new ServerProvider("http://localhost:47480", "local").version();
+		await new ServerProvider("http://localhost:8080", "local").version();
 		expect(requestUrl.mock.calls.map((call) => call[0].url)).toEqual([
 			"https://example.org/gc_text/fr",
-			"http://localhost:47480/gc_text/fr",
+			"http://localhost:8080/gc_text/fr",
 		]);
 	});
 

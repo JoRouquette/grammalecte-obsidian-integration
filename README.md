@@ -4,14 +4,6 @@ French grammar and spell checking inside Obsidian, powered by
 [Grammalecte](https://grammalecte.net). Mistakes are underlined while you write;
 click one to read the explanation and apply a correction.
 
-> [!WARNING]
-> **This plugin is vibecoded.** It was written almost entirely by an AI agent,
-> with little to no human review. It may break, lose your place, mangle text
-> when applying a suggestion, or do something else entirely. Use it at your own
-> risk, on a vault you back up. No warranty, no support, and no responsibility
-> is taken for anything that happens to your notes or your machine — see the
-> [licence](#licence).
-
 ## Features
 
 - Grammar and spelling mistakes underlined directly in the editor: blue for
@@ -53,10 +45,10 @@ Download the Grammalecte Python package from
 [grammalecte.net](https://grammalecte.net), then start the server:
 
 ```bash
-python3 grammalecte-server.py -p 47480
+python3 grammalecte-server.py -p 8080
 ```
 
-Set the server URL to `http://localhost:47480` and press **Test** in the
+Set the server URL to `http://localhost:8080` and press **Test** in the
 settings — it reports the Grammalecte version when the connection works.
 
 ### Remote server
@@ -68,10 +60,9 @@ trust. This is the simplest option on mobile.
 ### Network and privacy
 
 Nothing is sent anywhere until you run a check: checking as you type is off by
-default, and the default local port (47480) is deliberately uncommon. Servers
-must use `https://`, except on this machine (`localhost`, `127.0.0.0/8`,
-`[::1]`); plain HTTP to another host is refused unless you allow it in the
-settings.
+default. Servers must use `https://`, except on this machine (`localhost`,
+`127.0.0.0/8`, `[::1]`); plain HTTP to another host is refused unless you allow it
+in the settings.
 
 Network use, in full:
 
@@ -197,10 +188,19 @@ tag.
 
 ## Credits
 
-This plugin is a fork of
+This plugin started as a fork of
 [grammalecte-obsidian](https://github.com/mpeterschmitt/grammalecte-obsidian) by
-unurled, published under the MIT licence. The original copyright notice is kept
-in [LICENSE](LICENSE).
+unurled, who wrote the original plugin, including its three backends. Thanks for
+that starting point.
+
+It has diverged since. It is no longer kept in step with the original: it has its
+own plugin id, name, version numbers and release process, and it carries its own
+fixes and changes. Expect differences, and report problems here rather than to
+the original author. This project is maintained independently and is not
+affiliated with or endorsed by unurled.
+
+The original is published under the MIT licence. Its copyright notice is kept in
+[LICENSE](LICENSE), next to this project's own.
 
 Grammalecte is written by Olivier R. and released under the GPL v3. This plugin
 only drives it: the engine is downloaded from the official releases and is not
