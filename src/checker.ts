@@ -68,7 +68,11 @@ export class Checker {
 		// The personal dictionary only concerns spelling; grammar issues are filtered by rule.
 		return issues
 			// Masking keeps every offset, so the real document text sits at the same range.
-			.map((issue) => ({ ...issue, word: text.slice(issue.from, issue.to) }))
+			.map((issue) => ({
+				...issue,
+				word: text.slice(issue.from, issue.to),
+				visible: source.slice(issue.from, issue.to),
+			}))
 			.filter(
 				(issue) =>
 					!ignoredRules.has(issue.ruleId) &&

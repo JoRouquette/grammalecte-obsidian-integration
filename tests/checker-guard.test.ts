@@ -31,7 +31,7 @@ describe("Checker with the apply guard", () => {
 		handler = () => Promise.resolve([]);
 	});
 
-	it("lets a suggestion apply on a range that spans masked Markdown syntax", async () => {
+	it("applies a suggestion across masked syntax without rewriting it", async () => {
 		const doc = "Les **chats** mange.";
 		handler = (masked: string) => {
 			const nStart = masked.indexOf("chats");
@@ -59,8 +59,11 @@ describe("Checker with the apply guard", () => {
 		expect(issue!.word).toContain("**");
 
 		const view = { state: EditorState.create({ doc }), dispatch: vi.fn(), focus: vi.fn() };
-		expect(applyIssueReplacement(view, issue!, "chats mangent")).toBe(true);
+		expect(applyIssueReplacement(view, issue!, "chats mangent")).toBe("applied");
 		expect(view.dispatch).toHaveBeenCalledTimes(1);
+		const spec = view.dispatch.mock.calls[0]?.[0] as { changes: { from: number; to: number; insert: string }[] };
+		const changes = Array.isArray(spec?.changes) ? spec.changes : [spec?.changes ?? { from: 0, to: 0, insert: "" }];
+		expect(view.state.update({ changes }).state.doc.toString()).toBe("Les **chats** mangent.");
 	});
 
 	it("matches the personal dictionary whatever the normalization form", async () => {

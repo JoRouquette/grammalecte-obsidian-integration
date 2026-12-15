@@ -9,6 +9,8 @@ export interface Issue {
 	suggestions: string[];
 	ruleId: string;
 	word: string;
+	/** The same range as the checker saw it, with Markdown syntax blanked. Set by the checker. */
+	visible?: string;
 	url?: string;
 }
 

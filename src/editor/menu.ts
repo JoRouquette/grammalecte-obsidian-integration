@@ -6,8 +6,11 @@ import type { Issue } from "../types";
 import { safeDocumentationUrl } from "../url";
 
 function applySuggestion(view: EditorView, issue: Issue, replacement: string): void {
-	if (!applyIssueReplacement(view, issue, replacement)) {
+	const result = applyIssueReplacement(view, issue, replacement);
+	if (result === "stale") {
 		new Notice("The text changed since it was checked, so the suggestion was not applied.");
+	} else if (result === "unsafe") {
+		new Notice("This suggestion would change links or formatting, so it was not applied. Edit the text by hand.");
 	}
 }
 
