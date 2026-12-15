@@ -1,16 +1,80 @@
 name: Release Obsidian plugin
 
+# A release is prepared whenever the plugin version changes on main. It is only
+# ever created as a draft: a person reviews it and publishes it by hand, which
+# is also the moment the version tag is created.
 on:
     push:
-        tags:
-            # Version tags only, without a leading "v": 1.2.3
-            - '[0-9]+.[0-9]+.[0-9]+'
+        branches:
+            - main
+        paths:
+            - manifest.json
+    # Manual run: the first release, or a retry after a failure.
+    workflow_dispatch:
 
 permissions: {}
 
+concurrency:
+    group: release
+    cancel-in-progress: false
+
 jobs:
-    build:
+    check:
+        if: github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read
+        outputs:
+            version: ${{ steps.version.outputs.version }}
+            needed: ${{ steps.version.outputs.needed }}
+        steps:
+            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+              with:
+                  persist-credentials: false
+
+            - name: Check the plugin version and look for an existing tag
+              id: version
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  version="$(jq -r .version manifest.json)"
+                  package_version="$(jq -r .version package.json)"
+                  min_app_version="$(jq -r .minAppVersion manifest.json)"
+                  listed_min_app_version="$(jq -r --arg v "$version" '.[$v] // empty' versions.json)"
+
+                  if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                    echo "manifest.json version '$version' is not of the form x.y.z." >&2
+                    exit 1
+                  fi
+                  if [ "$version" != "$package_version" ]; then
+                    echo "manifest.json ($version) and package.json ($package_version) differ." >&2
+                    exit 1
+                  fi
+                  if [ "$listed_min_app_version" != "$min_app_version" ]; then
+                    echo "versions.json has '$listed_min_app_version' for $version, manifest.json minAppVersion is '$min_app_version'." >&2
+                    exit 1
+                  fi
+
+                  echo "version=$version" >> "$GITHUB_OUTPUT"
+                  # Only a 404 means "no such tag". Any other failure stops the run
+                  # instead of being read as "no tag yet".
+                  if lookup="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$version" 2>&1)"; then
+                    echo "Tag $version already exists: nothing to release."
+                    echo "Tag $version already exists: nothing to release." >> "$GITHUB_STEP_SUMMARY"
+                    echo "needed=false" >> "$GITHUB_OUTPUT"
+                  elif printf '%s' "$lookup" | grep -q 'HTTP 404'; then
+                    echo "needed=true" >> "$GITHUB_OUTPUT"
+                  else
+                    echo "Could not look up tag $version: $lookup" >&2
+                    exit 1
+                  fi
+
+    build:
+        needs: check
+        if: needs.check.outputs.needed == 'true'
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
         permissions:
             contents: read
         steps:
@@ -26,17 +90,6 @@ jobs:
               uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
               with:
                   node-version: 24
-
-            - name: Check the tag matches the plugin version
-              env:
-                  TAG: ${{ github.ref_name }}
-              run: |
-                  manifest_version="$(jq -r .version manifest.json)"
-                  package_version="$(jq -r .version package.json)"
-                  if [ "$TAG" != "$manifest_version" ] || [ "$TAG" != "$package_version" ]; then
-                    echo "Tag '$TAG' differs from manifest.json ($manifest_version) or package.json ($package_version)." >&2
-                    exit 1
-                  fi
 
             - run: pnpm install --frozen-lockfile
             - run: pnpm run lint
@@ -57,8 +110,10 @@ jobs:
                   if-no-files-found: error
 
     publish:
-        needs: build
+        needs: [check, build]
+        if: needs.check.outputs.needed == 'true'
         runs-on: ubuntu-latest
+        timeout-minutes: 15
         permissions:
             contents: write
             id-token: write
@@ -75,6 +130,24 @@ jobs:
               run: |
                   [ -f release/styles.css ] && echo "exists=true" >> "$GITHUB_OUTPUT" || echo "exists=false" >> "$GITHUB_OUTPUT"
 
+            # The version tag does not exist yet: a draft release has no tag until it
+            # is published. A release left over from an earlier run is detected here,
+            # before anything is attested, so that two releases never share one version.
+            - name: Refuse to duplicate an existing release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  VERSION: ${{ needs.check.outputs.version }}
+              run: |
+                  releases="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate)"
+                  jq -e . > /dev/null <<< "$releases" || { echo "::error::Unexpected response from the releases API." >&2; exit 1; }
+                  urls="$(jq -r --arg v "$VERSION" '.[] | select(.tag_name == $v) | .html_url' <<< "$releases")"
+                  existing="${urls%%$'\n'*}"
+                  if [ -n "$existing" ]; then
+                    echo "::error::A release for $VERSION already exists ($existing). Check its assets (main.js, manifest.json and styles.css if the plugin has one), then publish it, or delete it and run this workflow again."
+                    echo "A release for $VERSION already exists: $existing. Check its assets (main.js, manifest.json and styles.css if the plugin has one), then publish it, or delete it and run this workflow again." >> "$GITHUB_STEP_SUMMARY"
+                    exit 1
+                  fi
+
             - name: Attest build provenance
               uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
               with:
@@ -83,13 +156,17 @@ jobs:
                       release/manifest.json
                       ${{ steps.styles.outputs.exists == 'true' && 'release/styles.css' || '' }}
 
-            - name: Create release
+            - name: Create the draft release
               env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-                  TAG: ${{ github.ref_name }}
+                  GH_TOKEN: ${{ github.token }}
+                  VERSION: ${{ needs.check.outputs.version }}
               run: |
-                  gh release create "$TAG" \
+                  url="$(gh release create "$VERSION" \
                     --repo "$GITHUB_REPOSITORY" \
-                    --title="$TAG" \
+                    --title "$VERSION" \
+                    --target "$GITHUB_SHA" \
+                    --generate-notes \
                     --draft \
-                    release/main.js release/manifest.json ${{ steps.styles.outputs.exists == 'true' && 'release/styles.css' || '' }}
+                    release/main.js release/manifest.json ${{ steps.styles.outputs.exists == 'true' && 'release/styles.css' || '' }})"
+                  echo "Draft release for $VERSION created: $url"
+                  echo "Draft release for $VERSION is ready to review and publish: $url" >> "$GITHUB_STEP_SUMMARY"
