@@ -116,6 +116,87 @@ describe("Checker.check filtering", () => {
 	});
 });
 
+describe("Checker masking guard", () => {
+	it("drops a suggestion whose range reaches into masked text", async () => {
+		createProvider.mockReturnValue({
+			check: () =>
+				Promise.resolve([
+					issue({ from: 0, to: 19, ruleId: "spans-link" }),
+					issue({ from: 16, to: 19, ruleId: "after-link" }),
+				]),
+			unload: vi.fn(),
+		});
+		const checker = new Checker(fakePlugin({ ignoreMarkdownSyntax: true }) as never);
+		const result = await checker.check("Les [[maisons]] est");
+		expect(result.map((i) => i.ruleId)).toEqual(["after-link"]);
+	});
+
+	it("keeps a suggestion that only crosses emphasis markers", async () => {
+		createProvider.mockReturnValue({
+			check: () => Promise.resolve([issue({ from: 3, to: 14, ruleId: "bold" })]),
+			unload: vi.fn(),
+		});
+		const checker = new Checker(fakePlugin({ ignoreMarkdownSyntax: true }) as never);
+		expect((await checker.check("un **grand** chat")).map((i) => i.ruleId)).toEqual(["bold"]);
+	});
+
+	it.each([
+		["a heading marker", "# Titre fautif", 5],
+		["a quote marker", "> citation fautive", 5],
+		["a table pipe", "a | b fautif", 5],
+		["a list marker", "- item fautif", 5],
+	])("drops an issue whose range reaches %s", async (_name, text, to) => {
+		createProvider.mockReturnValue({
+			check: () => Promise.resolve([issue({ from: 0, to, ruleId: "reaches-syntax" })]),
+			unload: vi.fn(),
+		});
+		const checker = new Checker(fakePlugin({ ignoreMarkdownSyntax: true }) as never);
+		expect(await checker.check(text)).toEqual([]);
+	});
+
+	it("stays silent when the provider is replaced while a suggestion is pending", async () => {
+		const pending = deferred<string[]>();
+		createProvider.mockReturnValue({ suggest: vi.fn(() => pending.promise), unload: vi.fn() });
+		const checker = new Checker(fakePlugin() as never);
+		const result = checker.suggest("mot");
+		checker.reload();
+		notice.mockClear();
+		pending.reject(new Error("The Grammalecte engine was unloaded."));
+		expect(await result).toEqual([]);
+		expect(notice).not.toHaveBeenCalled();
+	});
+	it("does not recreate a provider once unloaded", async () => {
+		createProvider.mockReturnValue({ suggest: vi.fn(() => Promise.resolve(["x"])), unload: vi.fn() });
+		const checker = new Checker(fakePlugin() as never);
+		checker.unload();
+		createProvider.mockClear();
+		expect(await checker.suggest("mot")).toEqual([]);
+		expect(createProvider).not.toHaveBeenCalled();
+	});
+});
+
+describe("Checker.clearView", () => {
+	it("cancels a check that was waiting behind the running one", async () => {
+		const { provider, calls } = controlledProvider();
+		createProvider.mockReturnValue(provider);
+		const plugin = fakePlugin({ checkAsYouType: true });
+		const checker = new Checker(plugin as never);
+		const view = fakeView("a");
+
+		const first = checker.checkView(view as never);
+		await flush();
+		const second = checker.checkView(view as never);
+		checker.clearView(view as never);
+		calls[0]!.result.resolve([issue({})]);
+		await Promise.all([first, second]);
+		await flush();
+
+		expect(calls).toHaveLength(1);
+		expect(view.dispatch).toHaveBeenCalledTimes(1);
+		expect(view.dispatch).toHaveBeenCalledWith({ effects: { kind: "clear" } });
+	});
+});
+
 describe("Checker.checkView scheduling", () => {
 	it("runs one check in flight plus one pending, and the last request wins", async () => {
 		const { provider, calls } = controlledProvider();

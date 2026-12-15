@@ -2,6 +2,7 @@ import { Notice } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import { clearIssuesEffect, setIssuesEffect } from "./editor/extension";
 import { maskMarkdown } from "./markdown";
+import { truncateText } from "./offsets";
 import { createProvider } from "./providers";
 import type GrammalectePlugin from "./main";
 import type { Issue, Provider } from "./types";
@@ -21,6 +22,19 @@ interface ViewState {
 	queued: QueuedCheck | null;
 	/** Bumped for every started check and when the view is cleared; older runs are stale. */
 	generation: number;
+}
+
+/**
+ * True when [from, to) covers characters that masking blanked and that are not mere
+ * emphasis or structure markers. Grammalecte saw blanks there, so its suggestion
+ * would overwrite them in the real document.
+ */
+function coversMaskedText(text: string, masked: string, from: number, to: number): boolean {
+	for (let i = from; i < to; i++) {
+		const original = text.charAt(i);
+		if (original !== masked.charAt(i) && !/[\s*_~=]/.test(original)) return true;
+	}
+	return false;
 }
 
 /** Owns the active provider and turns editor content into decorated issues. */
@@ -47,6 +61,7 @@ export class Checker {
 	}
 
 	getProvider(): Provider {
+		if (this.disposed) throw new Error("The Grammalecte checker was unloaded.");
 		this.provider ??= createProvider(this.plugin, this.plugin.settings);
 		return this.provider;
 	}
@@ -73,6 +88,8 @@ export class Checker {
 				word: text.slice(issue.from, issue.to),
 				visible: source.slice(issue.from, issue.to),
 			}))
+			// A range that covers masked text (a link target, code, maths) is dropped: an accepted fix would rewrite it.
+			.filter((issue) => !this.settings.ignoreMarkdownSyntax || !coversMaskedText(text, source, issue.from, issue.to))
 			.filter(
 				(issue) =>
 					!ignoredRules.has(issue.ruleId) &&
@@ -158,7 +175,7 @@ export class Checker {
 			return false;
 		}
 		const truncated = text.length > this.settings.maxTextLength;
-		const source = truncated ? text.slice(0, this.settings.maxTextLength) : text;
+		const source = truncated ? truncateText(text, this.settings.maxTextLength) : text;
 		try {
 			const issues = await this.check(source);
 			// A reload or a clear replaced this run: its owner reports the status.
@@ -175,15 +192,25 @@ export class Checker {
 
 	clearView(view: EditorView): void {
 		const state = this.states.get(view);
-		if (state) state.generation++;
+		if (state) {
+			state.generation++;
+			// A request waiting behind the running check must not repaint what is cleared here.
+			const queued = state.queued;
+			state.queued = null;
+			queued?.resolve(Promise.resolve());
+		}
 		view.dispatch({ effects: clearIssuesEffect.of(null) });
 		this.plugin.setStatus(null);
 	}
 
 	async suggest(word: string): Promise<string[]> {
+		let provider: Provider | null = null;
 		try {
-			return await this.getProvider().suggest(word);
+			provider = this.getProvider();
+			return await provider.suggest(word);
 		} catch (error) {
+			// An unloaded plugin or a provider replaced meanwhile is not worth a notice.
+			if (this.disposed || (provider !== null && provider !== this.provider)) return [];
 			this.reportError(error, false);
 			return [];
 		}

@@ -1,6 +1,6 @@
 import { requestUrl } from "obsidian";
 import type { CheckOptions, Issue, Provider, RawGrammarError, RawSpellingError } from "../types";
-import { codePointToUtf16 } from "../offsets";
+import { codePointToUtf16, wellFormed } from "../offsets";
 import { paragraphOffsets, toIssue } from "../types";
 import { checkServerUrl, resolveServerUrl } from "../url";
 
@@ -20,7 +20,7 @@ function isStringArray(value: unknown): value is string[] {
 
 function formEncode(params: Record<string, string>): string {
 	return Object.entries(params)
-		.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+		.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(wellFormed(v))}`)
 		.join("&");
 }
 

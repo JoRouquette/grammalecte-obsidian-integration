@@ -11,6 +11,25 @@ export interface ReplaceTarget {
 	focus(): void;
 }
 
+/** Longest replacement accepted, unless the replaced range is longer than a quarter of it. */
+const MIN_REPLACEMENT_LIMIT = 200;
+
+/**
+ * A suggestion comes from a server that may not be trusted: refuse one that is far
+ * longer than what it replaces, or that holds line breaks, control characters or
+ * bidirectional overrides.
+ */
+function isBoundedReplacement(rangeLength: number, replacement: string): boolean {
+	if (replacement.length > Math.max(MIN_REPLACEMENT_LIMIT, 4 * rangeLength)) return false;
+	for (let i = 0; i < replacement.length; i++) {
+		const code = replacement.charCodeAt(i);
+		const control = code < 0x20 || (code >= 0x7f && code <= 0x9f);
+		const bidi = (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);
+		if (control || bidi) return false;
+	}
+	return true;
+}
+
 /** What happened to a suggestion: applied, out of date, or unsafe to apply. */
 export type ApplyResult = "applied" | "stale" | "unsafe";
 
@@ -23,6 +42,7 @@ export type ApplyResult = "applied" | "stale" | "unsafe";
  */
 export function applyIssueReplacement(view: ReplaceTarget, issue: Issue, replacement: string): ApplyResult {
 	if (view.state.sliceDoc(issue.from, issue.to) !== issue.word) return "stale";
+	if (!isBoundedReplacement(issue.to - issue.from, replacement)) return "unsafe";
 	if (issue.visible === undefined || issue.visible === issue.word) {
 		view.dispatch({
 			changes: { from: issue.from, to: issue.to, insert: replacement },

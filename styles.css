@@ -1,5 +1,7 @@
 .grammalecte-issue {
-	text-decoration: underline wavy var(--text-accent);
+	text-decoration-line: underline;
+	text-decoration-style: wavy;
+	text-decoration-color: var(--text-accent);
 	text-decoration-skip-ink: none;
 	text-underline-offset: 0.2em;
 	cursor: pointer;
@@ -15,9 +17,4 @@
 
 .grammalecte-status {
 	cursor: default;
-}
-
-.grammalecte-help {
-	margin-top: 0;
-	color: var(--text-muted);
 }

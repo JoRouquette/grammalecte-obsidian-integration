@@ -130,7 +130,7 @@ export default class GrammalectePlugin extends Plugin {
 			return;
 		}
 		const suffix = truncated ? " (partial)" : "";
-		this.statusBar.setText(count === 0 ? "Grammalecte: no issue" : `Grammalecte: ${count}${suffix}`);
+		this.statusBar.setText(count === 0 ? `Grammalecte: no issue${suffix}` : `Grammalecte: ${count}${suffix}`);
 	}
 }
 

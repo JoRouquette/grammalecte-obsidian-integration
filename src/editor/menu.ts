@@ -10,7 +10,7 @@ function applySuggestion(view: EditorView, issue: Issue, replacement: string): v
 	if (result === "stale") {
 		new Notice("The text changed since it was checked, so the suggestion was not applied.");
 	} else if (result === "unsafe") {
-		new Notice("This suggestion would change links or formatting, so it was not applied. Edit the text by hand.");
+		new Notice("This suggestion could not be applied safely (links, formatting or unusual content). Edit the text by hand.");
 	}
 }
 

@@ -52,3 +52,56 @@ describe("applyIssueReplacement", () => {
 		expect(view.dispatch).not.toHaveBeenCalled();
 	});
 });
+
+describe("applyIssueReplacement bounds", () => {
+	it.each([
+		["a line break", "mer\n![x](https://exemple.fr/p.png)"],
+		["a control character", "me\u0007r"],
+		["a bidirectional override", "me\u202Er"],
+		["a very long text", "m".repeat(1_000_000)],
+	])("refuses a replacement with %s", (_name, replacement) => {
+		const view = fakeView("Une mare ici");
+		expect(applyIssueReplacement(view, issue(4, 8, "mare"), replacement)).toBe("unsafe");
+		expect(view.dispatch).not.toHaveBeenCalled();
+	});
+
+	it("accepts a longer suggestion when it stays proportionate", () => {
+		const view = fakeView("Une mare ici");
+		expect(applyIssueReplacement(view, issue(4, 8, "mare"), "pas de la mare")).toBe("applied");
+	});
+});
+
+describe("applyIssueReplacement limits", () => {
+	it.each([
+		["the floor", 4, 200, "applied"],
+		["one past the floor", 4, 201, "unsafe"],
+		["four times a long range", 100, 400, "applied"],
+		["one past four times a long range", 100, 401, "unsafe"],
+	])("handles a replacement at %s", (_name, rangeLength, replacementLength, expected) => {
+		const word = "m".repeat(rangeLength);
+		const view = fakeView(`a ${word} b`);
+		const target = issue(2, 2 + rangeLength, word);
+		expect(applyIssueReplacement(view, target, "x".repeat(replacementLength))).toBe(expected);
+	});
+
+	it.each(["l\u2019arbre", "tr\u00e8s\u00a0bien", "bon\u202f!", "et/ou", "\u00ab bonjour \u00bb"])(
+		"accepts the legitimate suggestion %s",
+		(replacement) => {
+			const view = fakeView("Une mare ici");
+			expect(applyIssueReplacement(view, issue(4, 8, "mare"), replacement)).toBe("applied");
+		},
+	);
+
+	it("refuses a tab", () => {
+		const view = fakeView("Une mare ici");
+		expect(applyIssueReplacement(view, issue(4, 8, "mare"), "me\tr")).toBe("unsafe");
+		expect(view.dispatch).not.toHaveBeenCalled();
+	});
+
+	it.each(["chats mangent\n", "x".repeat(1000)])("refuses an unsafe replacement on a range that covers syntax", (replacement) => {
+		const view = fakeView("Les [[Chat|chats]] mange.");
+		const target: Issue = { ...issue(11, 24, "chats]] mange"), visible: "chats   mange" };
+		expect(applyIssueReplacement(view, target, replacement)).toBe("unsafe");
+		expect(view.dispatch).not.toHaveBeenCalled();
+	});
+});

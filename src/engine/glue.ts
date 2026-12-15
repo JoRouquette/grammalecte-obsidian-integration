@@ -84,7 +84,8 @@ return { init: __init, check: __check, suggest: __suggest };
  * Before any engine code is evaluated, the network entry points of the worker
  * scope are replaced by functions that throw. This shrinks the surface a
  * tampered engine could use to send text out; it is not a security boundary
- * (other channels such as nested workers or indexedDB remain), so the
+ * (among others nested workers, dynamic import(), BroadcastChannel, WebTransport, indexedDB and the
+ * prototype copies of fetch remain), so the
  * installer's integrity checks are what protect the engine itself.
  */
 export const ENGINE_WORKER = String.raw`

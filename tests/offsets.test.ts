@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codePointToUtf16, nfcRangeMapper } from "../src/offsets";
+import { codePointToUtf16, nfcRangeMapper, truncateText, wellFormed } from "../src/offsets";
 
 describe("codePointToUtf16", () => {
 	it("is the identity without astral characters", () => {
@@ -62,5 +62,41 @@ describe("nfcRangeMapper", () => {
 		const [from, to] = map(second, second + 3)!;
 		expect(paragraph.slice(from, to)).toBe(DECOMPOSED);
 		expect(from).toBeGreaterThan(0);
+	});
+});
+
+describe("truncateText", () => {
+	it("leaves a short text alone", () => {
+		expect(truncateText("abc", 10)).toBe("abc");
+	});
+
+	it("cuts at the limit", () => {
+		expect(truncateText("abcdef", 3)).toBe("abc");
+	});
+
+	it("never leaves half of a surrogate pair at the end", () => {
+		const text = "ab😀cd";
+		expect(truncateText(text, 3)).toBe("ab");
+		expect(() => encodeURIComponent(truncateText(text, 3))).not.toThrow();
+		expect(truncateText(text, 4)).toBe("ab😀");
+	});
+});
+
+describe("wellFormed", () => {
+	it("keeps valid text, emoji included, untouched", () => {
+		expect(wellFormed("Voilà 😀 !")).toBe("Voilà 😀 !");
+	});
+
+	it("replaces a lone surrogate one for one and makes the text encodable", () => {
+		const broken = "a\ud83db\udc00c";
+		const fixed = wellFormed(broken);
+		expect(fixed).toHaveLength(broken.length);
+		expect(fixed).toBe("a\ufffdb\ufffdc");
+		expect(() => encodeURIComponent(fixed)).not.toThrow();
+	});
+
+	it("keeps a valid pair and replaces the lone surrogate that follows it", () => {
+		expect(wellFormed("😀\ud83d")).toBe("😀\ufffd");
+		expect(wellFormed("\udc00😀")).toBe("\ufffd😀");
 	});
 });

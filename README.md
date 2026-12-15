@@ -1,5 +1,7 @@
 # Correcteur Grammalecte for Obsidian
 
+> **Documentation en français :** [README.fr.md](README.fr.md) et [docs/](docs/README.md)
+
 French grammar and spell checking inside Obsidian, powered by
 [Grammalecte](https://grammalecte.net). Mistakes are underlined while you write;
 click one to read the explanation and apply a correction.

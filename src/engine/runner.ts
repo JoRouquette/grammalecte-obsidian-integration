@@ -22,17 +22,30 @@ const UNLOADED_MESSAGE = "The Grammalecte engine was unloaded.";
 interface Pending {
 	resolve: (value: unknown) => void;
 	reject: (error: Error) => void;
-	timer: number;
+	/** Set when the request is handed to the worker, not while it waits in line. */
+	timer: number | null;
+}
+
+interface Queued {
+	id: number;
+	message: Record<string, unknown>;
+	timeoutMs: number;
 }
 
 /**
  * Runs the Grammalecte JavaScript engine inside a Web Worker built from a blob,
  * so checking never blocks the interface.
+ *
+ * The worker handles one request at a time. Requests wait in a queue on this
+ * side and are handed over one by one, so a timeout measures the time the worker
+ * spent on a request, never the time the request spent waiting behind another.
  */
 export class EngineRunner {
 	private worker: Worker | null = null;
 	private workerUrl: string | null = null;
 	private pending = new Map<number, Pending>();
+	private queue: Queued[] = [];
+	private inFlight: number | null = null;
 	private nextId = 1;
 	private disposed = false;
 	version = "unknown";
@@ -84,35 +97,54 @@ export class EngineRunner {
 		else pending.reject(new Error(error ?? "Grammalecte engine error."));
 	}
 
-	/** Removes a pending request and stops its timer. */
+	/** Removes a pending request and stops its timer; the next queued request goes to the worker. */
 	private take(id: number): Pending | undefined {
 		const pending = this.pending.get(id);
 		if (!pending) return undefined;
 		this.pending.delete(id);
-		window.clearTimeout(pending.timer);
+		if (pending.timer !== null) window.clearTimeout(pending.timer);
+		if (this.inFlight === id) {
+			this.inFlight = null;
+			this.pump();
+		}
 		return pending;
 	}
 
 	private post<T>(action: string, payload: Record<string, unknown>, timeoutMs: number): Promise<T> {
-		const worker = this.worker;
-		if (!worker) return Promise.reject(new Error("Grammalecte worker is not running."));
+		if (!this.worker) return Promise.reject(new Error("Grammalecte worker is not running."));
 		const id = this.nextId++;
 		return new Promise<T>((resolve, reject) => {
-			const timer = window.setTimeout(() => {
-				// A worker that stopped answering is not trusted again: drop it, and
-				// the provider starts a fresh one on the next call.
-				if (this.pending.has(id)) {
-					this.disposeWorker(`The Grammalecte engine did not answer within ${timeoutMs / 1000} s.`);
-				}
-			}, timeoutMs);
-			this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer });
-			try {
-				worker.postMessage({ id, action, ...payload });
-			} catch (error) {
-				this.take(id);
-				reject(error instanceof Error ? error : new Error(String(error)));
-			}
+			this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer: null });
+			this.queue.push({ id, message: { id, action, ...payload }, timeoutMs });
+			this.pump();
 		});
+	}
+
+	/** Hands the next queued request to the worker, when it is idle. */
+	private pump(): void {
+		const worker = this.worker;
+		if (!worker || this.inFlight !== null) return;
+		const next = this.queue.shift();
+		if (!next) return;
+		const pending = this.pending.get(next.id);
+		if (!pending) {
+			this.pump();
+			return;
+		}
+		this.inFlight = next.id;
+		pending.timer = window.setTimeout(() => {
+			// A worker that stopped answering is not trusted again: drop it, and
+			// the provider starts a fresh one on the next call.
+			if (this.pending.has(next.id)) {
+				this.disposeWorker(`The Grammalecte engine did not answer within ${next.timeoutMs / 1000} s.`);
+			}
+		}, next.timeoutMs);
+		try {
+			worker.postMessage(next.message);
+		} catch (error) {
+			const failed = this.take(next.id);
+			failed?.reject(error instanceof Error ? error : new Error(String(error)));
+		}
 	}
 
 	check(text: string, options: EngineCheckOptions): Promise<EngineParagraphResult[]> {
@@ -138,9 +170,11 @@ export class EngineRunner {
 		}
 		const pending = [...this.pending.values()];
 		this.pending.clear();
+		this.queue = [];
+		this.inFlight = null;
 		const error = new Error(reason);
 		for (const request of pending) {
-			window.clearTimeout(request.timer);
+			if (request.timer !== null) window.clearTimeout(request.timer);
 			request.reject(error);
 		}
 	}

@@ -14,8 +14,7 @@ vi.mock("../src/engine/runner", () => ({
 	},
 }));
 vi.mock("../src/engine/installer", () => ({
-	isEngineInstalled: vi.fn().mockResolvedValue(true),
-	enginePath: (_plugin: unknown, file: string) => file,
+	readVerifiedEngine: vi.fn().mockResolvedValue(new Proxy({}, { get: () => new Uint8Array() })),
 }));
 
 vi.stubGlobal("window", globalThis);

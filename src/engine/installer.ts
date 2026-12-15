@@ -27,6 +27,23 @@ export interface EngineManifest {
 }
 
 let operationInProgress = false;
+let queueTail: Promise<void> = Promise.resolve();
+
+/**
+ * Runs `task` once every earlier read and write of the engine folder is done, so
+ * a load never sees a folder halfway through a swap and a swap never starts
+ * under a load.
+ */
+function serialized<T>(task: () => Promise<T>): Promise<T> {
+	const run = queueTail.then(task);
+	queueTail = run.then(
+		() => undefined,
+		() => undefined,
+	);
+	return run;
+}
+
+const NOT_INSTALLED_MESSAGE = "The Grammalecte engine is not installed. Install it from the plugin settings.";
 
 function pluginDir(plugin: Plugin): string {
 	const dir = plugin.manifest.dir;
@@ -42,14 +59,81 @@ export function enginePath(plugin: Plugin, file: string): string {
 	return `${engineDir(plugin)}/${file}`;
 }
 
-/** True when the last install finished (manifest present) and every engine file is there. */
-export async function isEngineInstalled(plugin: Plugin): Promise<boolean> {
+/** A crash between the two renames of a swap leaves only the backup folder: put it back. */
+async function recoverInterruptedSwap(plugin: Plugin): Promise<void> {
 	const adapter = plugin.app.vault.adapter;
-	if (!(await adapter.exists(enginePath(plugin, MANIFEST_FILE)))) return false;
-	for (const file of ENGINE_FILES) {
-		if (!(await adapter.exists(enginePath(plugin, file)))) return false;
+	const dir = engineDir(plugin);
+	const backup = `${dir}${BACKUP_SUFFIX}`;
+	try {
+		if (!(await adapter.exists(dir)) && (await adapter.exists(backup))) {
+			await adapter.rename(backup, dir);
+		}
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		throw new Error(`The previous engine could not be put back (${reason}). Press Remove, then install the engine again.`);
 	}
-	return true;
+}
+
+function parseManifest(text: string): EngineManifest {
+	const unreadable = new Error(
+		"The install record of the Grammalecte engine is unreadable. Reinstall the engine from the plugin settings.",
+	);
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(text);
+	} catch {
+		throw unreadable;
+	}
+	const files = (parsed as { files?: unknown } | null)?.files;
+	if (typeof files !== "object" || files === null) throw unreadable;
+	return parsed as EngineManifest;
+}
+
+/**
+ * Reads every engine file and checks it against the hashes written when the
+ * engine was installed. A file that was changed or damaged since is never handed
+ * out, so it is never executed.
+ */
+export function readVerifiedEngine(plugin: Plugin): Promise<Record<string, Uint8Array>> {
+	return serialized(async () => {
+		await recoverInterruptedSwap(plugin);
+		const adapter = plugin.app.vault.adapter;
+		const manifestPath = enginePath(plugin, MANIFEST_FILE);
+		if (!(await adapter.exists(manifestPath))) throw new Error(NOT_INSTALLED_MESSAGE);
+		const manifest = parseManifest(await adapter.read(manifestPath));
+		const files: Record<string, Uint8Array> = {};
+		for (const file of ENGINE_FILES) {
+			const path = enginePath(plugin, file);
+			if (!(await adapter.exists(path))) throw new Error(NOT_INSTALLED_MESSAGE);
+			const content = new Uint8Array(await adapter.readBinary(path));
+			if ((await sha256Hex(content)) !== manifest.files[file]) {
+				throw new Error(
+					`The installed Grammalecte engine does not match its install record (${file}). Reinstall the engine from the plugin settings.`,
+				);
+			}
+			files[file] = content;
+		}
+		return files;
+	});
+}
+
+/** True when the engine is completely installed and every file matches its recorded hash. */
+export async function isEngineInstalled(plugin: Plugin): Promise<boolean> {
+	return (await engineStatus(plugin)).installed;
+}
+
+/**
+ * Whether the engine can be used, and why not when it cannot. "Not installed" has
+ * no problem attached; a damaged or unreadable install does.
+ */
+export async function engineStatus(plugin: Plugin): Promise<{ installed: boolean; problem?: string }> {
+	try {
+		await readVerifiedEngine(plugin);
+		return { installed: true };
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		return message === NOT_INSTALLED_MESSAGE ? { installed: false } : { installed: false, problem: message };
+	}
 }
 
 /** Throws unless `raw` is an https address on an allowed Mozilla host. */
@@ -104,8 +188,9 @@ export async function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<string>
 }
 
 /**
- * Unzips only the engine files, enforcing the size caps from the archive's
- * directory before anything is inflated, then again on the real sizes.
+ * Unzips only the engine files. The sizes declared in the archive's directory
+ * are a first filter, applied before a file is inflated; they come from the
+ * archive itself, so the real sizes are checked again once the files are inflated.
  */
 export function extractEngineFiles(archive: Uint8Array): Record<string, Uint8Array> {
 	if (archive.byteLength > MAX_ARCHIVE_BYTES) {
@@ -181,11 +266,6 @@ export function installEngine(plugin: Plugin, report: ProgressReporter = () => {
 }
 
 async function doInstall(plugin: Plugin, report: ProgressReporter): Promise<void> {
-	const adapter = plugin.app.vault.adapter;
-	const finalDir = engineDir(plugin);
-	const tempDir = `${finalDir}${TEMP_SUFFIX}`;
-	const backupDir = `${finalDir}${BACKUP_SUFFIX}`;
-
 	report("Looking up the latest Grammalecte release…");
 	const info = parseAddonInfo((await requestUrl({ url: ADDON_API_URL })).json);
 	report("Downloading the engine (~7 MB)…");
@@ -203,11 +283,25 @@ async function doInstall(plugin: Plugin, report: ProgressReporter): Promise<void
 	const files = extractEngineFiles(archive);
 	verifyEngineFiles(files);
 
+	// Only the phase that touches the engine folder waits in line: a slow download never holds up a load.
+	await serialized(() => writeEngine(plugin, files, info.version, archiveSha256, report));
+	report("Engine installed.");
+}
+
+async function writeEngine(
+	plugin: Plugin,
+	files: Record<string, Uint8Array>,
+	version: string,
+	archiveSha256: string,
+	report: ProgressReporter,
+): Promise<void> {
+	const adapter = plugin.app.vault.adapter;
+	const finalDir = engineDir(plugin);
+	const tempDir = `${finalDir}${TEMP_SUFFIX}`;
+	const backupDir = `${finalDir}${BACKUP_SUFFIX}`;
+
 	report("Installing…");
-	// A crash between the two renames below can leave only the backup behind.
-	if (!(await adapter.exists(finalDir)) && (await adapter.exists(backupDir))) {
-		await adapter.rename(backupDir, finalDir);
-	}
+	await recoverInterruptedSwap(plugin);
 	await removeIfExists(adapter, tempDir);
 	await removeIfExists(adapter, backupDir);
 	try {
@@ -218,7 +312,7 @@ async function doInstall(plugin: Plugin, report: ProgressReporter): Promise<void
 			await adapter.writeBinary(`${tempDir}/${file}`, toArrayBuffer(content));
 			hashes[file] = await sha256Hex(content);
 		}
-		const manifest: EngineManifest = { version: info.version, archiveSha256, files: hashes };
+		const manifest: EngineManifest = { version, archiveSha256, files: hashes };
 		// Last, so an interrupted write never looks like a complete install.
 		await adapter.write(`${tempDir}/${MANIFEST_FILE}`, JSON.stringify(manifest, null, "\t"));
 		await swapDirectories(adapter, tempDir, finalDir, backupDir);
@@ -226,7 +320,6 @@ async function doInstall(plugin: Plugin, report: ProgressReporter): Promise<void
 		await removeIfExists(adapter, tempDir).catch(() => {});
 		throw error;
 	}
-	report("Engine installed.");
 }
 
 /** Replaces `finalDir` by `tempDir`, restoring the old folder if the second step fails. */
@@ -241,20 +334,26 @@ async function swapDirectories(
 	try {
 		await adapter.rename(tempDir, finalDir);
 	} catch (error) {
-		if (hadPrevious) await adapter.rename(backupDir, finalDir);
+		if (hadPrevious) {
+			// If this fails too, the backup is put back at the next read; the original error is the one to report.
+			await adapter.rename(backupDir, finalDir).catch(() => {});
+		}
 		throw error;
 	}
 	if (hadPrevious) await removeIfExists(adapter, backupDir).catch(() => {});
 }
 
 export function removeEngine(plugin: Plugin): Promise<void> {
-	return withExclusiveOperation(async () => {
-		const adapter = plugin.app.vault.adapter;
-		const dir = engineDir(plugin);
-		await removeIfExists(adapter, dir);
-		await removeIfExists(adapter, `${dir}${TEMP_SUFFIX}`);
-		await removeIfExists(adapter, `${dir}${BACKUP_SUFFIX}`);
-	});
+	return withExclusiveOperation(() =>
+		serialized(async () => {
+			const adapter = plugin.app.vault.adapter;
+			const dir = engineDir(plugin);
+			// The backup goes first: were "engine" removed before it, the recovery would bring the old engine back.
+			await removeIfExists(adapter, `${dir}${BACKUP_SUFFIX}`);
+			await removeIfExists(adapter, `${dir}${TEMP_SUFFIX}`);
+			await removeIfExists(adapter, dir);
+		}),
+	);
 }
 
 async function removeIfExists(adapter: DataAdapter, path: string): Promise<void> {
