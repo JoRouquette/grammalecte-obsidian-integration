@@ -1,17 +1,33 @@
 import { readFileSync, writeFileSync } from 'fs';
+import { join } from 'path';
+import { fileURLToPath } from 'url';
 
-const targetVersion = process.env.npm_package_version;
+/**
+ * Copies `targetVersion` into manifest.json and registers it in versions.json,
+ * both read from and written to `dir`.
+ */
+export function bumpVersion(targetVersion, dir = '.') {
+	if (!targetVersion) {
+		throw new Error('npm_package_version is not set; run this script through `npm version`.');
+	}
+	const manifestPath = join(dir, 'manifest.json');
+	const versionsPath = join(dir, 'versions.json');
 
-// read minAppVersion from manifest.json and bump version to target version
-const manifest = JSON.parse(readFileSync('manifest.json', 'utf8'));
-const { minAppVersion } = manifest;
-manifest.version = targetVersion;
-writeFileSync('manifest.json', JSON.stringify(manifest, null, '\t'));
+	// read minAppVersion from manifest.json and bump version to target version
+	const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+	const { minAppVersion } = manifest;
+	manifest.version = targetVersion;
+	writeFileSync(manifestPath, JSON.stringify(manifest, null, '\t') + '\n');
 
-// update versions.json with target version and minAppVersion from manifest.json
-// but only if the target version is not already in versions.json
-const versions = JSON.parse(readFileSync('versions.json', 'utf8'));
-if (!(targetVersion in versions)) {
-	versions[targetVersion] = minAppVersion;
-	writeFileSync('versions.json', JSON.stringify(versions, null, '\t'));
+	// update versions.json with target version and minAppVersion from manifest.json
+	// but only if the target version is not already in versions.json
+	const versions = JSON.parse(readFileSync(versionsPath, 'utf8'));
+	if (!(targetVersion in versions)) {
+		versions[targetVersion] = minAppVersion;
+		writeFileSync(versionsPath, JSON.stringify(versions, null, '\t') + '\n');
+	}
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+	bumpVersion(process.env.npm_package_version);
 }
