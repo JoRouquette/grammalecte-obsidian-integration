@@ -1,5 +1,6 @@
 import { requestUrl } from "obsidian";
 import type { CheckOptions, Issue, Provider, RawGrammarError, RawSpellingError } from "../types";
+import { codePointToUtf16 } from "../offsets";
 import { paragraphOffsets, toIssue } from "../types";
 
 interface ServerParagraph {
@@ -70,16 +71,23 @@ export class ServerProvider implements Provider {
 		const issues: Issue[] = [];
 		for (const entry of response.data ?? []) {
 			// `iParagraph` is 1-based and counts paragraphs split on "\n".
-			const offset = paragraphs[entry.iParagraph - 1]?.start;
-			if (offset === undefined) continue;
+			const paragraph = paragraphs[entry.iParagraph - 1];
+			if (paragraph === undefined) continue;
+			const offset = paragraph.start;
+			// The server counts Unicode code points; the editor counts UTF-16 units.
+			const toUnits = <T extends { nStart: number; nEnd: number }>(err: T): T => ({
+				...err,
+				nStart: codePointToUtf16(paragraph.text, err.nStart),
+				nEnd: codePointToUtf16(paragraph.text, err.nEnd),
+			});
 			if (options.grammar) {
 				for (const err of entry.lGrammarErrors ?? []) {
-					issues.push(toIssue(err, offset, "grammar", text));
+					issues.push(toIssue(toUnits(err), offset, "grammar", text));
 				}
 			}
 			if (options.spelling) {
 				for (const err of entry.lSpellingErrors ?? []) {
-					issues.push(toIssue(err, offset, "spelling", text));
+					issues.push(toIssue(toUnits(err), offset, "spelling", text));
 				}
 			}
 		}

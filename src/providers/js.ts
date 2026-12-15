@@ -1,5 +1,6 @@
 import type { Plugin } from "obsidian";
 import type { CheckOptions, Issue, Provider, RawGrammarError, RawSpellingError } from "../types";
+import { nfcRangeMapper } from "../offsets";
 import { toIssue } from "../types";
 import { ENGINE_DATA, ENGINE_SCRIPTS } from "../engine/files";
 import { enginePath, isEngineInstalled } from "../engine/installer";
@@ -57,11 +58,21 @@ export class JsProvider implements Provider {
 		const paragraphs = await this.runner.check(text, options);
 		const issues: Issue[] = [];
 		for (const paragraph of paragraphs) {
+			// The engine checks the NFC form of each paragraph: map its offsets back.
+			const end = text.indexOf("\n", paragraph.offset);
+			const source = text.slice(paragraph.offset, end === -1 ? text.length : end);
+			const mapRange = nfcRangeMapper(source);
+			const remap = <T extends RawGrammarError | RawSpellingError>(error: T): T | null => {
+				const range = mapRange(error.nStart, error.nEnd);
+				return range ? { ...error, nStart: range[0], nEnd: range[1] } : null;
+			};
 			for (const error of paragraph.grammar as RawGrammarError[]) {
-				issues.push(toIssue(error, paragraph.offset, "grammar", text));
+				const mapped = remap(error);
+				if (mapped) issues.push(toIssue(mapped, paragraph.offset, "grammar", text));
 			}
 			for (const error of paragraph.spelling as RawSpellingError[]) {
-				issues.push(toIssue(error, paragraph.offset, "spelling", text));
+				const mapped = remap(error);
+				if (mapped) issues.push(toIssue(mapped, paragraph.offset, "spelling", text));
 			}
 		}
 		return issues;

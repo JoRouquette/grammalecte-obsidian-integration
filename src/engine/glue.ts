@@ -50,9 +50,11 @@ function __check (text, options) {
 	__setOptions(options.gcOptions);
 	var results = [];
 	var offset = 0;
-	var paragraphs = text.normalize("NFC").split("\n");
+	// Offsets stay in the caller's text: only each paragraph is normalized, and the
+	// provider maps the reported ranges back onto the original paragraph.
+	var paragraphs = text.split("\n");
 	for (var i = 0; i < paragraphs.length; i++) {
-		var paragraph = paragraphs[i];
+		var paragraph = paragraphs[i].normalize("NFC");
 		if (paragraph.trim() !== "") {
 			var grammar = options.grammar ? gc_engine.parse(paragraph, "FR", false, null, false) : [];
 			var spelling = options.spelling ? __spellChecker.parseParagraph(paragraph) : [];
@@ -60,7 +62,7 @@ function __check (text, options) {
 				results.push({ offset: offset, grammar: grammar, spelling: spelling });
 			}
 		}
-		offset += paragraph.length + 1;
+		offset += paragraphs[i].length + 1;
 	}
 	return results;
 }

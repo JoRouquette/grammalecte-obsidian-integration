@@ -92,6 +92,6 @@ export function toIssue(
 		message: `Mot inconnu : ${e.sValue}`,
 		suggestions: [],
 		ruleId: "spelling",
-		word: e.sValue,
+		word: text.slice(from, to) || e.sValue,
 	};
 }

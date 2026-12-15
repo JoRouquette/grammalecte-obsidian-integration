@@ -43,11 +43,16 @@ export class Checker {
 			spelling: this.settings.checkSpelling,
 			gcOptions: this.settings.gcOptions,
 		});
-		const ignoredWords = new Set(this.settings.ignoredWords.map((word) => word.toLowerCase()));
+		const ignoredWords = new Set(this.settings.ignoredWords.map((word) => word.normalize("NFC").toLowerCase()));
 		const ignoredRules = new Set(this.settings.ignoredRules);
-		return issues.filter(
-			(issue) => !ignoredRules.has(issue.ruleId) && !ignoredWords.has(issue.word.toLowerCase()),
-		);
+		return issues
+			// Masking keeps every offset, so the real document text sits at the same range.
+			.map((issue) => ({ ...issue, word: text.slice(issue.from, issue.to) }))
+			.filter(
+				(issue) =>
+					!ignoredRules.has(issue.ruleId) &&
+					!ignoredWords.has(issue.word.normalize("NFC").toLowerCase()),
+			);
 	}
 
 	/** Checks the document shown in `view` and paints the result. */

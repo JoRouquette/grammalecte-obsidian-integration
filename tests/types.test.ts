@@ -45,3 +45,11 @@ describe("toIssue", () => {
 		expect(issue.suggestions).toEqual([]);
 	});
 });
+
+describe("toIssue word", () => {
+	it("takes the word from the document so it can be compared with the editor text", () => {
+		const text = "e\u0301te\u0301";
+		const issue = toIssue({ nStart: 0, nEnd: text.length, sValue: "été", sType: "WORD" }, 0, "spelling", text);
+		expect(issue.word).toBe(text);
+	});
+});
