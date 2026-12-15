@@ -8,11 +8,27 @@ import type { Issue, Provider } from "./types";
 
 const ERROR_NOTICE_INTERVAL = 30_000;
 
+/** A check requested while another one runs on the same view. */
+interface QueuedCheck {
+	notifyErrors: boolean;
+	promise: Promise<void>;
+	resolve: (outcome: Promise<void>) => void;
+}
+
+/** Scheduling state of one editor view: one check in flight, at most one waiting. */
+interface ViewState {
+	running: Promise<void> | null;
+	queued: QueuedCheck | null;
+	/** Bumped for every started check and when the view is cleared; older runs are stale. */
+	generation: number;
+}
+
 /** Owns the active provider and turns editor content into decorated issues. */
 export class Checker {
 	private provider: Provider | null = null;
 	private lastErrorAt = 0;
-	private running = new WeakMap<EditorView, Promise<void>>();
+	private states = new WeakMap<EditorView, ViewState>();
+	private disposed = false;
 
 	constructor(private readonly plugin: GrammalectePlugin) {}
 
@@ -20,9 +36,13 @@ export class Checker {
 	reload(): void {
 		this.provider?.unload();
 		this.provider = null;
+		// Runs started before this point belong to the old provider: they are
+		// stale, and new requests must not wait for them.
+		this.states = new WeakMap();
 	}
 
 	unload(): void {
+		this.disposed = true;
 		this.reload();
 	}
 
@@ -45,50 +65,113 @@ export class Checker {
 		});
 		const ignoredWords = new Set(this.settings.ignoredWords.map((word) => word.normalize("NFC").toLowerCase()));
 		const ignoredRules = new Set(this.settings.ignoredRules);
+		// The personal dictionary only concerns spelling; grammar issues are filtered by rule.
 		return issues
 			// Masking keeps every offset, so the real document text sits at the same range.
 			.map((issue) => ({ ...issue, word: text.slice(issue.from, issue.to) }))
 			.filter(
 				(issue) =>
 					!ignoredRules.has(issue.ruleId) &&
-					!ignoredWords.has(issue.word.normalize("NFC").toLowerCase()),
+					!(issue.kind === "spelling" && ignoredWords.has(issue.word.normalize("NFC").toLowerCase())),
 			);
 	}
 
-	/** Checks the document shown in `view` and paints the result. */
-	async checkView(view: EditorView, notifyErrors = false): Promise<void> {
-		const inFlight = this.running.get(view);
-		if (inFlight) await inFlight.catch(() => {});
-		const run = this.doCheckView(view, notifyErrors);
-		this.running.set(view, run);
-		try {
-			await run;
-		} finally {
-			if (this.running.get(view) === run) this.running.delete(view);
+	/**
+	 * Checks the document shown in `view` and paints the result. While a check
+	 * runs on the same view, further requests collapse into a single pending
+	 * one that starts afterwards and reads the latest text.
+	 */
+	checkView(view: EditorView, notifyErrors = false): Promise<void> {
+		if (this.disposed) return Promise.resolve();
+		let state = this.states.get(view);
+		if (!state) {
+			state = { running: null, queued: null, generation: 0 };
+			this.states.set(view, state);
 		}
+		if (!state.running) return this.start(view, state, notifyErrors);
+		if (state.queued) {
+			state.queued.notifyErrors ||= notifyErrors;
+			return state.queued.promise;
+		}
+		let resolve!: QueuedCheck["resolve"];
+		const promise = new Promise<void>((res) => {
+			resolve = res;
+		});
+		state.queued = { notifyErrors, promise, resolve };
+		return promise;
 	}
 
-	private async doCheckView(view: EditorView, notifyErrors: boolean): Promise<void> {
+	private start(view: EditorView, state: ViewState, notifyErrors: boolean): Promise<void> {
+		const token = ++state.generation;
+		const run = (async () => {
+			let documentChanged = false;
+			let current = false;
+			let handedOver = false;
+			try {
+				documentChanged = await this.doCheckView(view, state, token, notifyErrors);
+			} finally {
+				state.running = null;
+				const next = state.queued;
+				state.queued = null;
+				current = this.states.get(view) === state;
+				if (next) {
+					handedOver = true;
+					// After a reload the old state is gone: route through the current one.
+					next.resolve(
+						current ? this.start(view, state, next.notifyErrors) : this.checkView(view, next.notifyErrors),
+					);
+				}
+			}
+			if (documentChanged && current && !handedOver) await this.afterDroppedResult(view, state, notifyErrors);
+		})();
+		state.running = run;
+		return run;
+	}
+
+	/** Puts the status bar back in a coherent state once a stale result was dropped. */
+	private afterDroppedResult(view: EditorView, state: ViewState, notifyErrors: boolean): Promise<void> {
+		if (this.settings.checkAsYouType) {
+			// The editor already scheduled a check for the new text.
+			this.plugin.setStatus(null);
+			return Promise.resolve();
+		}
+		this.plugin.setStatus(null, false, undefined, true);
+		return this.start(view, state, notifyErrors);
+	}
+
+	/** Returns true when the result was dropped because the document changed meanwhile. */
+	private async doCheckView(
+		view: EditorView,
+		state: ViewState,
+		token: number,
+		notifyErrors: boolean,
+	): Promise<boolean> {
+		const isStale = () => this.states.get(view) !== state || state.generation !== token;
 		const text = view.state.doc.toString();
 		if (text.length === 0) {
 			view.dispatch({ effects: clearIssuesEffect.of(null) });
 			this.plugin.setStatus(0);
-			return;
+			return false;
 		}
 		const truncated = text.length > this.settings.maxTextLength;
 		const source = truncated ? text.slice(0, this.settings.maxTextLength) : text;
 		try {
 			const issues = await this.check(source);
+			// A reload or a clear replaced this run: its owner reports the status.
+			if (isStale()) return false;
 			// The document may have changed while we were waiting; offsets would be stale.
-			if (view.state.doc.toString() !== text) return;
+			if (view.state.doc.toString() !== text) return true;
 			view.dispatch({ effects: setIssuesEffect.of(issues) });
 			this.plugin.setStatus(issues.length, truncated);
 		} catch (error) {
-			this.reportError(error, notifyErrors);
+			if (!isStale()) this.reportError(error, notifyErrors);
 		}
+		return false;
 	}
 
 	clearView(view: EditorView): void {
+		const state = this.states.get(view);
+		if (state) state.generation++;
 		view.dispatch({ effects: clearIssuesEffect.of(null) });
 		this.plugin.setStatus(null);
 	}

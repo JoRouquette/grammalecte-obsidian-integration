@@ -18,6 +18,8 @@ vi.mock("../src/engine/installer", () => ({
 	enginePath: (_plugin: unknown, file: string) => file,
 }));
 
+vi.stubGlobal("window", globalThis);
+
 import { JsProvider } from "../src/providers/js";
 import { ServerProvider } from "../src/providers/server";
 

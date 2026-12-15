@@ -12,9 +12,17 @@ export interface EngineParagraphResult {
 	spelling: unknown[];
 }
 
+/** Loading parses the whole dictionary, which can be slow on mobile. */
+export const ENGINE_LOAD_TIMEOUT_MS = 120_000;
+export const ENGINE_CHECK_TIMEOUT_MS = 30_000;
+export const ENGINE_SUGGEST_TIMEOUT_MS = 15_000;
+
+const UNLOADED_MESSAGE = "The Grammalecte engine was unloaded.";
+
 interface Pending {
 	resolve: (value: unknown) => void;
 	reject: (error: Error) => void;
+	timer: number;
 }
 
 /**
@@ -26,6 +34,7 @@ export class EngineRunner {
 	private workerUrl: string | null = null;
 	private pending = new Map<number, Pending>();
 	private nextId = 1;
+	private disposed = false;
 	version = "unknown";
 
 	/** True when the engine is loaded and ready. */
@@ -34,6 +43,7 @@ export class EngineRunner {
 	}
 
 	async load(sources: string[], data: Record<string, string>): Promise<void> {
+		if (this.disposed) throw new Error(UNLOADED_MESSAGE);
 		const body = [...sources, ENGINE_GLUE];
 		try {
 			await this.loadInWorker(body, data);
@@ -53,11 +63,10 @@ export class EngineRunner {
 		this.worker = worker;
 		worker.onmessage = (event: MessageEvent) => this.onWorkerMessage(event);
 		worker.onerror = (event) => {
-			const error = new Error(event.message || "Grammalecte worker failed.");
-			for (const pending of this.pending.values()) pending.reject(error);
-			this.pending.clear();
+			if (this.worker !== worker) return;
+			this.disposeWorker(event.message || "Grammalecte worker failed.");
 		};
-		return this.post<string>("load", { sources: body, data }).then((version) => {
+		return this.post<string>("load", { sources: body, data }, ENGINE_LOAD_TIMEOUT_MS).then((version) => {
 			this.version = version;
 		});
 	}
@@ -69,42 +78,70 @@ export class EngineRunner {
 			result: unknown;
 			error?: string;
 		};
-		const pending = this.pending.get(id);
+		const pending = this.take(id);
 		if (!pending) return;
-		this.pending.delete(id);
 		if (ok) pending.resolve(result);
 		else pending.reject(new Error(error ?? "Grammalecte engine error."));
 	}
 
-	private post<T>(action: string, payload: Record<string, unknown>): Promise<T> {
+	/** Removes a pending request and stops its timer. */
+	private take(id: number): Pending | undefined {
+		const pending = this.pending.get(id);
+		if (!pending) return undefined;
+		this.pending.delete(id);
+		window.clearTimeout(pending.timer);
+		return pending;
+	}
+
+	private post<T>(action: string, payload: Record<string, unknown>, timeoutMs: number): Promise<T> {
 		const worker = this.worker;
 		if (!worker) return Promise.reject(new Error("Grammalecte worker is not running."));
 		const id = this.nextId++;
 		return new Promise<T>((resolve, reject) => {
-			this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
-			worker.postMessage({ id, action, ...payload });
+			const timer = window.setTimeout(() => {
+				// A worker that stopped answering is not trusted again: drop it, and
+				// the provider starts a fresh one on the next call.
+				if (this.pending.has(id)) {
+					this.disposeWorker(`The Grammalecte engine did not answer within ${timeoutMs / 1000} s.`);
+				}
+			}, timeoutMs);
+			this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer });
+			try {
+				worker.postMessage({ id, action, ...payload });
+			} catch (error) {
+				this.take(id);
+				reject(error instanceof Error ? error : new Error(String(error)));
+			}
 		});
 	}
 
 	check(text: string, options: EngineCheckOptions): Promise<EngineParagraphResult[]> {
-		return this.post<EngineParagraphResult[]>("check", { text, options });
+		return this.post<EngineParagraphResult[]>("check", { text, options }, ENGINE_CHECK_TIMEOUT_MS);
 	}
 
 	suggest(word: string): Promise<string[]> {
-		return this.post<string[]>("suggest", { word });
+		return this.post<string[]>("suggest", { word }, ENGINE_SUGGEST_TIMEOUT_MS);
 	}
 
+	/** Stops the engine for good: a runner cannot be loaded again afterwards. */
 	unload(): void {
-		this.disposeWorker();
+		this.disposed = true;
+		this.disposeWorker(UNLOADED_MESSAGE);
 	}
 
-	private disposeWorker(): void {
+	private disposeWorker(reason = "The Grammalecte engine was stopped."): void {
 		this.worker?.terminate();
 		this.worker = null;
 		if (this.workerUrl) {
 			URL.revokeObjectURL(this.workerUrl);
 			this.workerUrl = null;
 		}
+		const pending = [...this.pending.values()];
 		this.pending.clear();
+		const error = new Error(reason);
+		for (const request of pending) {
+			window.clearTimeout(request.timer);
+			request.reject(error);
+		}
 	}
 }

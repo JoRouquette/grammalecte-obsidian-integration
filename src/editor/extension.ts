@@ -32,7 +32,14 @@ export const issuesField = StateField.define<DecorationSet>({
 			} else if (effect.is(setIssuesEffect)) {
 				const docLength = transaction.state.doc.length;
 				const ranges = effect.value
-					.filter((issue) => issue.from < issue.to && issue.to <= docLength)
+					.filter(
+						(issue) =>
+							Number.isInteger(issue.from) &&
+							Number.isInteger(issue.to) &&
+							issue.from >= 0 &&
+							issue.from < issue.to &&
+							issue.to <= docLength,
+					)
 					.map((issue) => decorationFor(issue).range(issue.from, issue.to));
 				next = Decoration.set(ranges, true);
 			}

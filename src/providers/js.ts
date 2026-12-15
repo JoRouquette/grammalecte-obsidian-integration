@@ -6,6 +6,8 @@ import { ENGINE_DATA, ENGINE_SCRIPTS } from "../engine/files";
 import { enginePath, isEngineInstalled } from "../engine/installer";
 import { EngineRunner } from "../engine/runner";
 
+const UNLOADED_MESSAGE = "The Grammalecte engine was unloaded.";
+
 /**
  * Runs Grammalecte entirely inside Obsidian, using the engine files installed
  * in the plugin folder. Works offline and on mobile, at the cost of ~9 MB of
@@ -15,6 +17,9 @@ export class JsProvider implements Provider {
 	readonly id = "js";
 	private runner = new EngineRunner();
 	private loading: Promise<void> | null = null;
+	/** True once a load succeeded; a worker dropped after a timeout then triggers a reload. */
+	private ready = false;
+	private unloaded = false;
 
 	constructor(private readonly plugin: Plugin) {}
 
@@ -23,34 +28,57 @@ export class JsProvider implements Provider {
 	}
 
 	load(): Promise<void> {
-		this.loading ??= this.doLoad().catch((error: unknown) => {
+		if (this.unloaded) return Promise.reject(new Error(UNLOADED_MESSAGE));
+		if (this.ready && !this.runner.isLoaded) {
+			// The worker was terminated (for instance after a timeout): start a new one.
+			this.ready = false;
 			this.loading = null;
-			throw error;
-		});
+		}
+		this.loading ??= this.doLoad().then(
+			() => {
+				this.ready = true;
+			},
+			(error: unknown) => {
+				this.loading = null;
+				throw error;
+			},
+		);
 		return this.loading;
 	}
 
+	/** Throws once the provider was unloaded, so a late load never creates a worker. */
+	private assertNotUnloaded(): void {
+		if (this.unloaded) throw new Error(UNLOADED_MESSAGE);
+	}
+
 	private async doLoad(): Promise<void> {
-		if (!(await isEngineInstalled(this.plugin))) {
+		const installed = await isEngineInstalled(this.plugin);
+		this.assertNotUnloaded();
+		if (!installed) {
 			throw new Error("The Grammalecte engine is not installed. Install it from the plugin settings.");
 		}
 		const adapter = this.plugin.app.vault.adapter;
 		const sources: string[] = [];
 		for (const file of ENGINE_SCRIPTS) {
 			sources.push(await adapter.read(enginePath(this.plugin, file)));
+			this.assertNotUnloaded();
 		}
 		const data: Record<string, string> = {};
 		for (const file of ENGINE_DATA) {
 			const name = file.split("/").pop();
 			if (!name) continue;
 			data[name] = await adapter.read(enginePath(this.plugin, file));
+			this.assertNotUnloaded();
 		}
 		await this.runner.load(sources, data);
 	}
 
+	/** Releases the worker for good: a provider cannot be loaded again afterwards. */
 	unload(): void {
+		this.unloaded = true;
 		this.runner.unload();
 		this.loading = null;
+		this.ready = false;
 	}
 
 	async check(text: string, options: CheckOptions): Promise<Issue[]> {

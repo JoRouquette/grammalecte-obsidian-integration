@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ServerProvider } from "../src/providers/server";
+
+// The provider schedules its timeout with `window` timers; in Node `window` is the global object.
+vi.stubGlobal("window", globalThis);
 
 const SERVER_URL = process.env.GRAMMALECTE_SERVER ?? "http://localhost:8080";
 const options = { grammar: true, spelling: true, gcOptions: {} };

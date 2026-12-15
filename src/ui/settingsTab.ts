@@ -5,6 +5,8 @@ import { serverUrl, type ProviderId } from "../settings";
 import { installEngine, isEngineInstalled, removeEngine } from "../engine/installer";
 
 export class GrammalecteSettingTab extends PluginSettingTab {
+	private commitPendingUrl: (() => Promise<void>) | null = null;
+
 	constructor(
 		app: App,
 		private readonly plugin: GrammalectePlugin,
@@ -12,9 +14,16 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		super(app, plugin);
 	}
 
+	hide(): void {
+		// A URL still being edited is applied when the tab closes.
+		void this.commitPendingUrl?.();
+		this.commitPendingUrl = null;
+	}
+
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
+		this.commitPendingUrl = null;
 
 		new Setting(containerEl)
 			.setName("Grammar checker")
@@ -120,23 +129,36 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 	}
 
 	private serverSetting(name: string, desc: string, key: "localServerUrl" | "remoteServerUrl"): void {
+		// The URL is applied when the field is validated (Enter or focus lost), not on
+		// every keystroke, so a half-typed address never reaches the checker.
+		let typed = this.plugin.settings[key];
+		const apply = async () => {
+			const url = typed.trim();
+			if (url === this.plugin.settings[key]) return;
+			this.plugin.settings[key] = url;
+			await this.plugin.saveSettings();
+		};
+		this.commitPendingUrl = apply;
 		new Setting(this.containerEl)
 			.setName(name)
 			.setDesc(desc)
-			.addText((text) =>
+			.addText((text) => {
 				text
 					.setPlaceholder("http://localhost:8080")
-					.setValue(this.plugin.settings[key])
-					.onChange(async (value) => {
-						this.plugin.settings[key] = value.trim();
-						await this.plugin.saveSettings();
-					}),
-			)
+					.setValue(typed)
+					.onChange((value) => {
+						typed = value;
+					});
+				text.inputEl.addEventListener("blur", () => void apply());
+				text.inputEl.addEventListener("keydown", (event) => {
+					if (event.key === "Enter") text.inputEl.blur();
+				});
+			})
 			.addButton((button) =>
 				button
 					.setButtonText("Test")
 					.onClick(async () => {
-						const url = serverUrl(this.plugin.settings);
+						const url = serverUrl({ ...this.plugin.settings, [key]: typed.trim() });
 						button.setDisabled(true);
 						try {
 							const version = await new ServerProvider(url, this.plugin.settings.provider === "remote" ? "remote" : "local").version();
