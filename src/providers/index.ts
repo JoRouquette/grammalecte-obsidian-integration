@@ -9,7 +9,7 @@ export function createProvider(plugin: Plugin, settings: GrammalecteSettings): P
 	if (settings.provider === "js") {
 		return new JsProvider(plugin);
 	}
-	return new ServerProvider(serverUrl(settings), settings.provider);
+	return new ServerProvider(serverUrl(settings), settings.provider, settings.allowInsecureHttp);
 }
 
 export { JsProvider, ServerProvider };

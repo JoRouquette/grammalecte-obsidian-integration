@@ -1,6 +1,6 @@
 {
 	"name": "grammalecte-obsidian",
-	"version": "0.1.0",
+	"version": "1.0.0",
 	"description": "French grammar and spell checking for Obsidian, powered by Grammalecte.",
 	"author": "unurled <obsidian@unurled.me>",
 	"main": "main.js",
@@ -20,6 +20,7 @@
 		"french"
 	],
 	"license": "MIT",
+	"packageManager": "pnpm@12.23.0",
 	"devDependencies": {
 		"@codemirror/state": "^6.7.4",
 		"@codemirror/view": "^6.43.11",

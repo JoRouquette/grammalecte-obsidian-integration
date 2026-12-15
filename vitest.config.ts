@@ -7,4 +7,7 @@ export default defineConfig({
 			obsidian: new URL("./tests/stubs/obsidian.ts", import.meta.url).pathname,
 		},
 	},
+	test: {
+		setupFiles: ["./tests/setup.ts"],
+	},
 });

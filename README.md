@@ -18,7 +18,7 @@ click one to read the explanation and apply a correction.
   grammar, red for spelling.
 - Click an underline for Grammalecte's explanation, its suggested corrections,
   and a way to ignore that rule or add the word to your dictionary.
-- Checks as you type (debounced), or only when you ask.
+- Checks when you ask, or as you type (debounced) once you turn that on.
 - Three interchangeable backends, including one that runs fully offline and on
   mobile.
 - Markdown-aware: code, math, link targets and frontmatter are not checked.
@@ -53,10 +53,10 @@ Download the Grammalecte Python package from
 [grammalecte.net](https://grammalecte.net), then start the server:
 
 ```bash
-python3 grammalecte-server.py -p 8080
+python3 grammalecte-server.py -p 47480
 ```
 
-Set the server URL to `http://localhost:8080` and press **Test** in the
+Set the server URL to `http://localhost:47480` and press **Test** in the
 settings — it reports the Grammalecte version when the connection works.
 
 ### Remote server
@@ -64,6 +64,14 @@ settings — it reports the Grammalecte version when the connection works.
 Any host running the same `grammalecte-server.py` works, for example a server of
 your own. Your note text is sent to it in full, so only use an instance you
 trust. This is the simplest option on mobile.
+
+### Network and privacy
+
+Nothing is sent anywhere until you run a check: checking as you type is off by
+default, and the default local port (47480) is deliberately uncommon. Servers
+must use `https://`, except on this machine (`localhost`, `127.0.0.0/8`,
+`[::1]`); plain HTTP to another host is refused unless you allow it in the
+settings.
 
 ### Bundled engine (offline)
 

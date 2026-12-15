@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS, createDefaultSettings, sanitizeSettings } from "../src/settings";
+
+describe("createDefaultSettings", () => {
+	it("returns a copy that shares no array or object with the defaults", () => {
+		const settings = createDefaultSettings();
+		settings.ignoredWords.push("mot");
+		settings.ignoredRules.push("regle");
+		settings.gcOptions.apos = false;
+		expect(DEFAULT_SETTINGS.ignoredWords).toEqual([]);
+		expect(DEFAULT_SETTINGS.ignoredRules).toEqual([]);
+		expect(DEFAULT_SETTINGS.gcOptions).toEqual({});
+		expect(createDefaultSettings()).toEqual(DEFAULT_SETTINGS);
+	});
+});
+
+describe("sanitizeSettings", () => {
+	it("falls back to the defaults for missing or non-object data", () => {
+		for (const raw of [null, undefined, "x", 3, [], true]) {
+			expect(sanitizeSettings(raw)).toEqual(DEFAULT_SETTINGS);
+		}
+	});
+
+	it("never shares mutable defaults between calls", () => {
+		const first = sanitizeSettings({});
+		first.ignoredWords.push("mot");
+		expect(sanitizeSettings({}).ignoredWords).toEqual([]);
+		expect(DEFAULT_SETTINGS.ignoredWords).toEqual([]);
+	});
+
+	it("keeps valid stored values", () => {
+		const stored = {
+			provider: "js",
+			localServerUrl: "http://example:1",
+			remoteServerUrl: "https://remote",
+			allowInsecureHttp: true,
+			checkAsYouType: false,
+			debounceMs: 2000,
+			checkGrammar: false,
+			checkSpelling: false,
+			ignoreMarkdownSyntax: false,
+			gcOptions: { apos: false },
+			ignoredRules: ["a", "b"],
+			ignoredWords: ["mot"],
+			maxTextLength: 1234,
+		};
+		expect(sanitizeSettings(stored)).toEqual(stored);
+	});
+
+	it("replaces values of the wrong type with the default", () => {
+		const result = sanitizeSettings({
+			provider: "cloud",
+			localServerUrl: 12,
+			checkAsYouType: "yes",
+			debounceMs: "1200",
+			ignoredWords: "mot",
+			ignoredRules: { a: 1 },
+			gcOptions: [true],
+			maxTextLength: null,
+		});
+		expect(result).toEqual(DEFAULT_SETTINGS);
+	});
+
+	it("replaces out-of-range numbers with the default", () => {
+		for (const debounceMs of [-5, 0, 299, 5001, 1.5, NaN, Infinity]) {
+			expect(sanitizeSettings({ debounceMs }).debounceMs).toBe(DEFAULT_SETTINGS.debounceMs);
+		}
+		for (const maxTextLength of [0, -1, 2.5, NaN, 1e12]) {
+			expect(sanitizeSettings({ maxTextLength }).maxTextLength).toBe(DEFAULT_SETTINGS.maxTextLength);
+		}
+		expect(sanitizeSettings({ debounceMs: 300 }).debounceMs).toBe(300);
+		expect(sanitizeSettings({ debounceMs: 5000 }).debounceMs).toBe(5000);
+	});
+
+	it("keeps only well-formed entries in lists and option maps", () => {
+		const result = sanitizeSettings({
+			ignoredWords: ["ok", 3, "", null, "bien"],
+			ignoredRules: ["r1", {}, "r2"],
+			gcOptions: { apos: false, typo: "yes", nbsp: true },
+		});
+		expect(result.ignoredWords).toEqual(["ok", "bien"]);
+		expect(result.ignoredRules).toEqual(["r1", "r2"]);
+		expect(result.gcOptions).toEqual({ apos: false, nbsp: true });
+	});
+
+	it("ignores unknown keys and prototype pollution attempts", () => {
+		const raw: unknown = JSON.parse('{"__proto__": {"polluted": true}, "extra": 1, "gcOptions": {"__proto__": true}}');
+		const result = sanitizeSettings(raw);
+		expect(result).toEqual(DEFAULT_SETTINGS);
+		expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+	});
+
+	it("trims server URLs", () => {
+		expect(sanitizeSettings({ localServerUrl: "  http://x:1  " }).localServerUrl).toBe("http://x:1");
+	});
+});

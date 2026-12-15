@@ -1,0 +1,235 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const notice = vi.hoisted(() => vi.fn());
+const createProvider = vi.hoisted(() => vi.fn());
+
+vi.mock("obsidian", () => ({ Notice: notice }));
+vi.mock("../src/editor/extension", () => ({
+	setIssuesEffect: { of: (value: unknown) => ({ kind: "set", value }) },
+	clearIssuesEffect: { of: () => ({ kind: "clear" }) },
+}));
+vi.mock("../src/providers", () => ({ createProvider }));
+
+import { Checker } from "../src/checker";
+import type { Issue, Provider } from "../src/types";
+
+function issue(overrides: Partial<Issue>): Issue {
+	return { from: 0, to: 1, kind: "grammar", message: "m", suggestions: [], ruleId: "r", word: "w", ...overrides };
+}
+
+interface Deferred<T> {
+	promise: Promise<T>;
+	resolve: (value: T) => void;
+	reject: (error: Error) => void;
+}
+
+function deferred<T>(): Deferred<T> {
+	let resolve!: (value: T) => void;
+	let reject!: (error: Error) => void;
+	const promise = new Promise<T>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+}
+
+/** A provider whose `check` calls are answered by the test, one at a time. */
+function controlledProvider() {
+	const calls: { text: string; result: Deferred<Issue[]> }[] = [];
+	const provider = {
+		id: "fake",
+		describe: () => "fake",
+		load: vi.fn(),
+		unload: vi.fn(),
+		suggest: vi.fn(),
+		check: vi.fn((text: string) => {
+			const result = deferred<Issue[]>();
+			calls.push({ text, result });
+			return result.promise;
+		}),
+	};
+	return { provider: provider as unknown as Provider, calls };
+}
+
+function fakePlugin(overrides: Record<string, unknown> = {}) {
+	return {
+		settings: {
+			ignoreMarkdownSyntax: false,
+			checkGrammar: true,
+			checkSpelling: true,
+			checkAsYouType: false,
+			gcOptions: {},
+			ignoredRules: [] as string[],
+			ignoredWords: [] as string[],
+			maxTextLength: 1000,
+			...overrides,
+		},
+		setStatus: vi.fn(),
+	};
+}
+
+function fakeView(initial: string) {
+	const view = {
+		text: initial,
+		dispatch: vi.fn(),
+		state: { doc: { toString: () => view.text } },
+	};
+	return view;
+}
+
+/** Lets every chained promise settle. */
+async function flush(): Promise<void> {
+	for (let i = 0; i < 20; i++) await Promise.resolve();
+}
+
+beforeEach(() => {
+	notice.mockReset();
+	createProvider.mockReset();
+});
+
+describe("Checker.check filtering", () => {
+	it("applies ignored words to spelling errors only", async () => {
+		const provider = {
+			check: vi.fn(() =>
+				Promise.resolve([
+					issue({ kind: "grammar", from: 0, to: 7, ruleId: "g1" }),
+					issue({ kind: "spelling", from: 8, to: 15, ruleId: "spelling" }),
+					issue({ kind: "spelling", from: 16, to: 21, ruleId: "spelling" }),
+				]),
+			),
+			unload: vi.fn(),
+		};
+		createProvider.mockReturnValue(provider);
+		const checker = new Checker(fakePlugin({ ignoredWords: ["Bonjour"] }) as never);
+		// The word of each issue is read from the document text, at the issue range.
+		const result = await checker.check("Bonjour bonjour autre");
+		expect(result.map((i) => `${i.kind}:${i.word}`)).toEqual(["grammar:Bonjour", "spelling:autre"]);
+	});
+
+	it("filters grammar errors by rule", async () => {
+		createProvider.mockReturnValue({
+			check: () => Promise.resolve([issue({ ruleId: "skip" }), issue({ ruleId: "keep" })]),
+			unload: vi.fn(),
+		});
+		const checker = new Checker(fakePlugin({ ignoredRules: ["skip"] }) as never);
+		expect((await checker.check("texte")).map((i) => i.ruleId)).toEqual(["keep"]);
+	});
+});
+
+describe("Checker.checkView scheduling", () => {
+	it("runs one check in flight plus one pending, and the last request wins", async () => {
+		const { provider, calls } = controlledProvider();
+		createProvider.mockReturnValue(provider);
+		const plugin = fakePlugin();
+		const checker = new Checker(plugin as never);
+		const view = fakeView("a");
+
+		const first = checker.checkView(view as never);
+		view.text = "b";
+		const second = checker.checkView(view as never);
+		view.text = "c";
+		const third = checker.checkView(view as never);
+		await flush();
+		expect(calls).toHaveLength(1);
+
+		calls[0]!.result.resolve([]);
+		await flush();
+		expect(calls).toHaveLength(2);
+		expect(calls[1]!.text).toBe("c");
+		calls[1]!.result.resolve([issue({ from: 0, to: 1 })]);
+		await Promise.all([first, second, third]);
+
+		expect(calls).toHaveLength(2);
+		expect(view.dispatch).toHaveBeenCalledTimes(1);
+		expect(plugin.setStatus).toHaveBeenLastCalledWith(1, false);
+	});
+
+	it("does not wait behind a check that failed", async () => {
+		const { provider, calls } = controlledProvider();
+		createProvider.mockReturnValue(provider);
+		const checker = new Checker(fakePlugin() as never);
+		const view = fakeView("a");
+
+		const first = checker.checkView(view as never);
+		const second = checker.checkView(view as never);
+		await flush();
+		calls[0]!.result.reject(new Error("did not answer within 15 s."));
+		await flush();
+		expect(calls).toHaveLength(2);
+		calls[1]!.result.resolve([]);
+		await Promise.all([first, second]);
+		expect(view.dispatch).toHaveBeenCalledTimes(1);
+	});
+
+	it("drops an in-flight check on reload and starts the next one at once", async () => {
+		const { provider: oldProvider, calls: oldCalls } = controlledProvider();
+		const { provider: newProvider, calls: newCalls } = controlledProvider();
+		createProvider.mockReturnValueOnce(oldProvider).mockReturnValueOnce(newProvider);
+		const plugin = fakePlugin();
+		const checker = new Checker(plugin as never);
+		const view = fakeView("a");
+
+		const stale = checker.checkView(view as never);
+		await flush();
+		checker.reload();
+		const fresh = checker.checkView(view as never);
+		await flush();
+		expect(newCalls).toHaveLength(1);
+
+		newCalls[0]!.result.resolve([issue({})]);
+		await fresh;
+		expect(view.dispatch).toHaveBeenCalledTimes(1);
+
+		// The old provider finally fails: nothing is reported for the stale run.
+		oldCalls[0]!.result.reject(new Error("The Grammalecte engine was unloaded."));
+		await stale;
+		expect(notice).not.toHaveBeenCalled();
+		expect(plugin.setStatus).not.toHaveBeenCalledWith(null, false, expect.any(String));
+		expect(view.dispatch).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("Checker.checkView stale results", () => {
+	it("leaves the status bar idle when a result is dropped while typing as you go", async () => {
+		const { provider, calls } = controlledProvider();
+		createProvider.mockReturnValue(provider);
+		const plugin = fakePlugin({ checkAsYouType: true });
+		const checker = new Checker(plugin as never);
+		const view = fakeView("a");
+
+		const run = checker.checkView(view as never);
+		await flush();
+		view.text = "ab";
+		calls[0]!.result.resolve([issue({})]);
+		await run;
+
+		expect(view.dispatch).not.toHaveBeenCalled();
+		expect(plugin.setStatus).toHaveBeenLastCalledWith(null);
+		// The debounced check scheduled by the editor handles the new text.
+		expect(calls).toHaveLength(1);
+	});
+
+	it("re-checks the new text when a manual check result is dropped", async () => {
+		const { provider, calls } = controlledProvider();
+		createProvider.mockReturnValue(provider);
+		const plugin = fakePlugin({ checkAsYouType: false });
+		const checker = new Checker(plugin as never);
+		const view = fakeView("a");
+
+		const run = checker.checkView(view as never, true);
+		await flush();
+		view.text = "ab";
+		calls[0]!.result.resolve([issue({})]);
+		await flush();
+
+		expect(view.dispatch).not.toHaveBeenCalled();
+		expect(plugin.setStatus).toHaveBeenLastCalledWith(null, false, undefined, true);
+		expect(calls).toHaveLength(2);
+		expect(calls[1]!.text).toBe("ab");
+
+		calls[1]!.result.resolve([]);
+		await run;
+		expect(view.dispatch).toHaveBeenCalledTimes(1);
+		expect(plugin.setStatus).toHaveBeenLastCalledWith(0, false);
+	});
+});

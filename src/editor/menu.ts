@@ -1,14 +1,17 @@
 import { Menu, Notice, Platform } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import type GrammalectePlugin from "../main";
+import { applyIssueReplacement } from "./apply";
 import type { Issue } from "../types";
+import { safeDocumentationUrl } from "../url";
 
 function applySuggestion(view: EditorView, issue: Issue, replacement: string): void {
-	view.dispatch({
-		changes: { from: issue.from, to: issue.to, insert: replacement },
-		selection: { anchor: issue.from + replacement.length },
-	});
-	view.focus();
+	const result = applyIssueReplacement(view, issue, replacement);
+	if (result === "stale") {
+		new Notice("The text changed since it was checked, so the suggestion was not applied.");
+	} else if (result === "unsafe") {
+		new Notice("This suggestion would change links or formatting, so it was not applied. Edit the text by hand.");
+	}
 }
 
 /** Opens the correction menu for an issue, fetching spelling suggestions if needed. */
@@ -20,7 +23,7 @@ export async function showIssueMenu(
 ): Promise<void> {
 	let suggestions = issue.suggestions;
 	if (issue.kind === "spelling" && suggestions.length === 0) {
-		suggestions = await plugin.checker.suggest(issue.word);
+		suggestions = await plugin.checker.suggest(issue.word.normalize("NFC"));
 	}
 
 	const menu = new Menu();
@@ -43,7 +46,7 @@ export async function showIssueMenu(
 				.setTitle("Add to personal dictionary")
 				.setIcon("book-plus")
 				.onClick(async () => {
-					await plugin.addIgnoredWord(issue.word);
+					await plugin.addIgnoredWord(issue.word.normalize("NFC"));
 					new Notice(`“${issue.word}” added to your dictionary.`);
 				}),
 		);
@@ -58,13 +61,13 @@ export async function showIssueMenu(
 				}),
 		);
 	}
-	if (issue.url) {
-		const url = issue.url;
+	const url = safeDocumentationUrl(issue.url);
+	if (url) {
 		menu.addItem((item) =>
 			item
 				.setTitle("Learn more")
 				.setIcon("external-link")
-				.onClick(() => window.open(url, "_blank")),
+				.onClick(() => window.open(url, "_blank", "noopener,noreferrer")),
 		);
 	}
 

@@ -3,52 +3,93 @@ name: Release Obsidian plugin
 on:
     push:
         tags:
-            - '*'
+            # Version tags only, without a leading "v": 1.2.3
+            - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions: {}
 
 jobs:
     build:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+
+            # The pnpm version comes from the "packageManager" field in package.json.
+            - uses: pnpm/action-setup@v4
+
+            # No package cache here: a release must not restore cached state.
+            - name: Use Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version: 24
+
+            - name: Check the tag matches the plugin version
+              env:
+                  TAG: ${{ github.ref_name }}
+              run: |
+                  manifest_version="$(jq -r .version manifest.json)"
+                  package_version="$(jq -r .version package.json)"
+                  if [ "$TAG" != "$manifest_version" ] || [ "$TAG" != "$package_version" ]; then
+                    echo "Tag '$TAG' differs from manifest.json ($manifest_version) or package.json ($package_version)." >&2
+                    exit 1
+                  fi
+
+            - run: pnpm install --frozen-lockfile
+            - run: pnpm run lint
+            - run: pnpm run test
+            - run: pnpm run build
+
+            - name: Collect release files
+              run: |
+                  mkdir release
+                  cp main.js manifest.json release/
+                  if [ -f styles.css ]; then cp styles.css release/; fi
+
+            - name: Upload release files
+              uses: actions/upload-artifact@v4
+              with:
+                  name: release-files
+                  path: release/
+                  if-no-files-found: error
+
+    publish:
+        needs: build
         runs-on: ubuntu-latest
         permissions:
             contents: write
             id-token: write
             attestations: write
         steps:
-            - uses: actions/checkout@v6
-
-            - uses: pnpm/action-setup@v4
+            - name: Download release files
+              uses: actions/download-artifact@v4
               with:
-                  version: 12
-
-            - name: Use Node.js
-              uses: actions/setup-node@v6
-              with:
-                  node-version: 24
-                  cache: 'pnpm'
-
-            - name: Build plugin
-              run: |
-                  pnpm install --frozen-lockfile
-                  pnpm run build
+                  name: release-files
+                  path: release
 
             - name: Check for optional styles
               id: styles
               run: |
-                  [ -f styles.css ] && echo "exists=true" >> "$GITHUB_OUTPUT" || echo "exists=false" >> "$GITHUB_OUTPUT"
+                  [ -f release/styles.css ] && echo "exists=true" >> "$GITHUB_OUTPUT" || echo "exists=false" >> "$GITHUB_OUTPUT"
 
             - name: Attest build provenance
               uses: actions/attest@v4
               with:
                   subject-path: |
-                      main.js
-                      ${{ steps.styles.outputs.exists == 'true' && 'styles.css' || '' }}
+                      release/main.js
+                      release/manifest.json
+                      ${{ steps.styles.outputs.exists == 'true' && 'release/styles.css' || '' }}
 
             - name: Create release
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  TAG: ${{ github.ref_name }}
               run: |
-                  tag="${GITHUB_REF#refs/tags/}"
-
-                  gh release create "$tag" \
-                    --title="$tag" \
+                  gh release create "$TAG" \
+                    --repo "$GITHUB_REPOSITORY" \
+                    --title="$TAG" \
                     --draft \
-                    main.js manifest.json ${{ steps.styles.outputs.exists == 'true' && 'styles.css' || '' }}
+                    release/main.js release/manifest.json ${{ steps.styles.outputs.exists == 'true' && 'release/styles.css' || '' }}

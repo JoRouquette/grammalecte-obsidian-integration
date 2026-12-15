@@ -1,10 +1,13 @@
-import { App, Notice, PluginSettingTab, Setting } from "obsidian";
+import { App, Notice, PluginSettingTab, Setting, type ButtonComponent } from "obsidian";
 import type GrammalectePlugin from "../main";
 import { ServerProvider } from "../providers";
 import { serverUrl, type ProviderId } from "../settings";
+import { checkServerUrl } from "../url";
 import { installEngine, isEngineInstalled, removeEngine } from "../engine/installer";
 
 export class GrammalecteSettingTab extends PluginSettingTab {
+	private commitPendingUrl: (() => Promise<void>) | null = null;
+
 	constructor(
 		app: App,
 		private readonly plugin: GrammalectePlugin,
@@ -12,9 +15,16 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		super(app, plugin);
 	}
 
+	hide(): void {
+		// A URL still being edited is applied when the tab closes.
+		void this.commitPendingUrl?.();
+		this.commitPendingUrl = null;
+	}
+
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
+		this.commitPendingUrl = null;
 
 		new Setting(containerEl)
 			.setName("Grammar checker")
@@ -120,26 +130,45 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 	}
 
 	private serverSetting(name: string, desc: string, key: "localServerUrl" | "remoteServerUrl"): void {
+		// The URL is applied when the field is validated (Enter or focus lost), not on
+		// every keystroke, so a half-typed address never reaches the checker.
+		let typed = this.plugin.settings[key];
+		const apply = async () => {
+			const url = typed.trim();
+			if (url === this.plugin.settings[key]) return;
+			this.plugin.settings[key] = url;
+			await this.plugin.saveSettings();
+		};
+		this.commitPendingUrl = apply;
+		let refreshInsecureNote: (url: string) => void = () => {};
 		new Setting(this.containerEl)
 			.setName(name)
 			.setDesc(desc)
-			.addText((text) =>
+			.addText((text) => {
 				text
-					.setPlaceholder("http://localhost:8080")
-					.setValue(this.plugin.settings[key])
-					.onChange(async (value) => {
-						this.plugin.settings[key] = value.trim();
-						await this.plugin.saveSettings();
-					}),
-			)
+					.setPlaceholder("http://localhost:47480")
+					.setValue(typed)
+					.onChange((value) => {
+						typed = value;
+						refreshInsecureNote(value);
+					});
+				text.inputEl.addEventListener("blur", () => void apply());
+				text.inputEl.addEventListener("keydown", (event) => {
+					if (event.key === "Enter") text.inputEl.blur();
+				});
+			})
 			.addButton((button) =>
 				button
 					.setButtonText("Test")
 					.onClick(async () => {
-						const url = serverUrl(this.plugin.settings);
+						const url = serverUrl({ ...this.plugin.settings, [key]: typed.trim() });
 						button.setDisabled(true);
 						try {
-							const version = await new ServerProvider(url, this.plugin.settings.provider === "remote" ? "remote" : "local").version();
+							const version = await new ServerProvider(
+								url,
+								this.plugin.settings.provider === "remote" ? "remote" : "local",
+								this.plugin.settings.allowInsecureHttp,
+							).version();
 							new Notice(`Grammalecte ${version} reachable at ${url}.`);
 						} catch (error) {
 							new Notice(`Grammalecte: ${error instanceof Error ? error.message : String(error)}`, 8000);
@@ -149,12 +178,51 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 					}),
 			);
 
+		refreshInsecureNote = this.insecureHttpSetting(this.plugin.settings[key]);
+
 		if (key === "localServerUrl") {
 			const help = this.containerEl.createEl("p", { cls: "setting-item-description grammalecte-help" });
 			help.setText(
-				"Start the server with: python3 grammalecte-server.py -p 8080 (from the Grammalecte Python package).",
+				"Start the server with: python3 grammalecte-server.py -p 47480 (from the Grammalecte Python package).",
 			);
 		}
+	}
+
+	/**
+	 * Consent toggle for plain HTTP towards another machine. Returns a function
+	 * that refreshes the warning line for the URL currently typed.
+	 */
+	private insecureHttpSetting(initialUrl: string): (url: string) => void {
+		let url = initialUrl;
+		const warning = this.containerEl.createEl("p", { cls: "setting-item-description grammalecte-help" });
+		const refresh = (next: string) => {
+			url = next;
+			const insecure = checkServerUrl(url).status === "insecure";
+			const allowed = this.plugin.settings.allowInsecureHttp;
+			warning.setText(
+				!insecure
+					? ""
+					: allowed
+						? "Warning: this server uses plain HTTP over the network. Your text is sent unencrypted."
+						: "This server uses plain HTTP over the network, so nothing is sent to it. Use https://, or allow unencrypted connections.",
+			);
+		};
+		new Setting(this.containerEl)
+			.setName("Allow unencrypted connections")
+			.setDesc(
+				"Send your text over plain HTTP to a server that is not on this machine. Anyone on the network path can read it. Leave off unless you accept that.",
+			)
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.allowInsecureHttp).onChange(async (value) => {
+					this.plugin.settings.allowInsecureHttp = value;
+					await this.plugin.saveSettings();
+					refresh(url);
+				}),
+			);
+		// The warning sits under the toggle it talks about.
+		this.containerEl.appendChild(warning);
+		refresh(url);
+		return refresh;
 	}
 
 	private engineSettings(): void {
@@ -168,12 +236,18 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		};
 		void refreshStatus();
 
-		setting.addButton((button) =>
-			button
+		const buttons: ButtonComponent[] = [];
+		const setBusy = (busy: boolean) => {
+			for (const button of buttons) button.setDisabled(busy);
+		};
+
+		setting.addButton((button) => {
+			buttons.push(button);
+			return button
 				.setButtonText("Install / update")
 				.setCta()
 				.onClick(async () => {
-					button.setDisabled(true);
+					setBusy(true);
 					const notice = new Notice("Grammalecte: starting…", 0);
 					try {
 						await installEngine(this.plugin, (message) => notice.setMessage(`Grammalecte: ${message}`));
@@ -183,19 +257,27 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						notice.setMessage(`Grammalecte: ${error instanceof Error ? error.message : String(error)}`);
 					} finally {
 						window.setTimeout(() => notice.hide(), 5000);
-						button.setDisabled(false);
+						setBusy(false);
 						await refreshStatus();
 					}
-				}),
-		);
-		setting.addButton((button) =>
-			button.setButtonText("Remove").onClick(async () => {
-				await removeEngine(this.plugin);
-				this.plugin.checker.reload();
-				new Notice("Grammalecte: engine removed.");
-				await refreshStatus();
-			}),
-		);
+				});
+		});
+		setting.addButton((button) => {
+			buttons.push(button);
+			return button.setButtonText("Remove").onClick(async () => {
+				setBusy(true);
+				try {
+					await removeEngine(this.plugin);
+					this.plugin.checker.reload();
+					new Notice("Grammalecte: engine removed.");
+				} catch (error) {
+					new Notice(`Grammalecte: ${error instanceof Error ? error.message : String(error)}`, 8000);
+				} finally {
+					setBusy(false);
+					await refreshStatus();
+				}
+			});
+		});
 	}
 
 	private exceptions(): void {

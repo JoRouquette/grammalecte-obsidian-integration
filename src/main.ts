@@ -2,12 +2,17 @@ import { MarkdownView, Notice, Plugin } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import { Checker } from "./checker";
 import { createCheckerExtension } from "./editor/extension";
-import { DEFAULT_SETTINGS, type GrammalecteSettings } from "./settings";
+import { debounce } from "./debounce";
+import { createDefaultSettings, sanitizeSettings, type GrammalecteSettings } from "./settings";
 import { GrammalecteSettingTab } from "./ui/settingsTab";
 
+/** Settings can change on every keystroke; open notes are re-checked once things settle. */
+const REFRESH_DELAY_MS = 400;
+
 export default class GrammalectePlugin extends Plugin {
-	settings: GrammalecteSettings = { ...DEFAULT_SETTINGS };
+	settings: GrammalecteSettings = createDefaultSettings();
 	checker!: Checker;
+	private readonly refreshEditors = debounce(() => this.refreshOpenEditors(), REFRESH_DELAY_MS);
 	private statusBar: HTMLElement | null = null;
 
 	async onload(): Promise<void> {
@@ -38,7 +43,7 @@ export default class GrammalectePlugin extends Plugin {
 			name: "Toggle checking as you type",
 			callback: async () => {
 				this.settings.checkAsYouType = !this.settings.checkAsYouType;
-				await this.saveSettings();
+				await this.saveSettings(false);
 				new Notice(
 					this.settings.checkAsYouType
 						? "Grammalecte: checking as you type."
@@ -51,19 +56,23 @@ export default class GrammalectePlugin extends Plugin {
 	}
 
 	onunload(): void {
+		this.refreshEditors.cancel();
 		this.checker.unload();
 	}
 
 	async loadSettings(): Promise<void> {
-		const stored = (await this.loadData()) as Partial<GrammalecteSettings> | null;
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, stored ?? {});
+		this.settings = sanitizeSettings(await this.loadData());
 	}
 
-	/** Persists settings, rebuilds the provider and refreshes every open editor. */
+	/**
+	 * Persists settings and schedules a refresh of every open editor. The provider
+	 * is rebuilt unless `rebuildProvider` is false; only settings that decide which
+	 * engine or server is used need it.
+	 */
 	async saveSettings(rebuildProvider = true): Promise<void> {
 		await this.saveData(this.settings);
 		if (rebuildProvider) this.checker.reload();
-		this.refreshOpenEditors();
+		this.refreshEditors.call();
 	}
 
 	private refreshOpenEditors(): void {
