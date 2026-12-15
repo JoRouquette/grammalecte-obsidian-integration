@@ -100,4 +100,45 @@ describe("EngineRunner", () => {
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(worker.terminated).toBe(false);
 	});
+
+	it("hands requests to the worker one at a time", async () => {
+		const { runner, worker } = await loadedRunner();
+		const first = runner.check("Un", { grammar: true, spelling: true, gcOptions: {} });
+		const second = runner.suggest("mott");
+		expect(worker.messages).toHaveLength(2);
+		worker.reply(worker.messages[1]!.id, []);
+		await first;
+		expect(worker.messages).toHaveLength(3);
+		worker.reply(worker.messages[2]!.id, ["mot"]);
+		await expect(second).resolves.toEqual(["mot"]);
+	});
+
+	it("starts the timeout of a request when the worker receives it, not while it waits", async () => {
+		const { runner, worker } = await loadedRunner();
+		const first = runner.check("Un long texte", { grammar: true, spelling: true, gcOptions: {} });
+		const second = runner.suggest("mott");
+		const outcome = second.then(
+			() => "resolved",
+			(error: Error) => error.message,
+		);
+		// The check takes 20 s: longer than the 15 s allowed to a suggestion.
+		await vi.advanceTimersByTimeAsync(20_000);
+		expect(worker.terminated).toBe(false);
+		worker.reply(worker.messages[1]!.id, []);
+		await first;
+		await vi.advanceTimersByTimeAsync(14_000);
+		expect(worker.terminated).toBe(false);
+		await vi.advanceTimersByTimeAsync(2_000);
+		expect(await outcome).toMatch(/did not answer within 15 s/);
+		expect(worker.terminated).toBe(true);
+	});
+
+	it("rejects the requests still in line when the worker is dropped", async () => {
+		const { runner } = await loadedRunner();
+		const first = runner.check("Un", { grammar: true, spelling: true, gcOptions: {} });
+		const second = runner.suggest("mott");
+		const outcomes = Promise.all([first, second].map((p) => p.then(() => "resolved", (error: Error) => error.message)));
+		runner.unload();
+		expect(await outcomes).toEqual([expect.stringMatching(/unloaded/i), expect.stringMatching(/unloaded/i)]);
+	});
 });
