@@ -1,0 +1,141 @@
+# Utilisation
+
+Cette page s'adresse aux utilisateurs du plugin : choix du moteur, commandes, réglages.
+
+## Les trois moteurs
+
+Le moteur se choisit dans *Paramètres → Correcteur Grammalecte → Grammar checker*. Les
+soulignements, le menu de correction et les commandes sont identiques quel que soit le moteur.
+
+| Moteur | Mise en place | Destination du texte | Mobile |
+| --- | --- | --- | --- |
+| **Serveur local** | Lancer `grammalecte-server.py` vous-même | Reste sur votre machine si l'adresse est la sienne | Non |
+| **Serveur distant** | L'adresse d'un serveur Grammalecte de confiance | Envoyé à ce serveur | Oui |
+| **Moteur intégré** | Un clic dans les paramètres | Reste sur votre appareil | Oui |
+
+### Serveur local
+
+Téléchargez le paquet Python de Grammalecte sur [grammalecte.net](https://grammalecte.net), puis
+démarrez le serveur :
+
+```bash
+python3 grammalecte-server.py -p 8080
+```
+
+Indiquez `http://localhost:8080` comme adresse du serveur, puis appuyez sur **Test** dans les
+paramètres. Le bouton affiche la version de Grammalecte quand la connexion fonctionne. Si un
+autre service répond sur cette adresse, le test le signale.
+
+### Serveur distant
+
+Tout hôte qui exécute le même `grammalecte-server.py` convient, par exemple un serveur à vous.
+Le texte de vos notes lui est envoyé en entier : n'utilisez qu'une instance de confiance.
+C'est l'option la plus simple sur mobile.
+
+Il n'y a pas d'adresse par défaut : renseignez celle de votre serveur dans les paramètres.
+
+### Moteur intégré (hors ligne)
+
+Choisissez *Bundled engine* et appuyez sur **Install / update**. Le plugin télécharge
+l'extension officielle de Grammalecte pour navigateur depuis addons.mozilla.org, puis en extrait
+les 9 Mo environ de moteur et de dictionnaires dont il a besoin, dans
+`<vault>/.obsidian/plugins/correcteur-grammalecte/engine/`.
+
+La vérification s'exécute ensuite dans Obsidian, dans un Web Worker, pour que la frappe reste
+fluide. Le texte est vérifié sur place et n'est envoyé nulle part.
+
+- La première vérification après chaque démarrage prend un moment, le temps de charger le dictionnaire.
+- Le moteur chargé occupe environ 40 Mo de mémoire (mesuré sur ordinateur). Sur un vieux téléphone, un serveur distant peut être un meilleur compromis.
+- **Remove** supprime de nouveau les fichiers téléchargés.
+
+#### Contrôle d'intégrité
+
+À l'installation, le plugin enregistre l'empreinte SHA-256 de chaque fichier du moteur. À chaque
+chargement, il recalcule ces empreintes et les compare. Si un fichier a changé ou s'il est
+abîmé, le moteur est considéré comme non installé, avec un message qui demande de le
+réinstaller, et le fichier concerné n'est pas exécuté. Ce contrôle protège d'une corruption ou d'une
+synchronisation partielle ; il ne protège pas d'une personne qui peut écrire dans le dossier du plugin.
+
+Si une installation a été interrompue au mauvais moment, le plugin remet en place la version
+précédente à la prochaine vérification, ou à la prochaine installation.
+
+## Réseau et confidentialité
+
+Aucun texte de note n'est envoyé tant que vous ne lancez pas une vérification. Le bouton **Test**
+envoie une courte phrase d'essai, et le menu de correction envoie un mot seul pour obtenir des
+suggestions. La vérification pendant la frappe est désactivée par défaut.
+
+Les serveurs doivent utiliser `https://`, sauf sur cette machine (`localhost`, `127.0.0.0/8`,
+`[::1]`). Le HTTP en clair vers un autre hôte est refusé, sauf si vous cochez **Allow
+unencrypted connections**. Quiconque se trouve sur le trajet réseau peut alors lire le texte.
+
+Usage du réseau :
+
+- **Serveur local** : les requêtes vont à l'adresse indiquée, sur cette machine par défaut. Le texte ne reste sur votre machine que si cette adresse est bien celle de cette machine.
+- **Serveur distant** : le texte de la note est envoyé à l'adresse indiquée.
+- **Moteur intégré** : un téléchargement de l'extension officielle depuis addons.mozilla.org quand vous appuyez sur **Install / update**. Aucun texte n'est envoyé.
+- **Learn more** (menu de correction) : ouvre grammalecte.net dans votre navigateur, uniquement quand vous cliquez. Aucun texte de note n'est envoyé.
+- Le plugin n'a ni télémétrie, ni statistiques, ni compte, ni publicité.
+
+Le worker du moteur intégré est configuré pour refuser l'accès au réseau. C'est une précaution,
+pas une frontière de sécurité.
+
+## Utiliser le plugin
+
+- Les soulignements apparaissent quand vous arrêtez de taper si **Check as you type** est activé (désactivé par défaut) ; sinon, lancez **Check the current note**. Un clic ouvre le menu de correction :
+  - une suggestion l'applique immédiatement, sauf si elle est anormalement longue ou contient un saut de ligne ou un caractère de contrôle : une notice l'indique et la note reste intacte ;
+  - **Ignore this rule** fait taire cette règle Grammalecte partout ;
+  - **Add to personal dictionary** fait taire ce mot partout ;
+  - **Learn more** ouvre la page d'explication de Grammalecte, quand la règle en a une.
+- L'icône du ruban (✓) vérifie la note courante à la demande.
+- La barre d'état indique le nombre de fautes de la note, `no issue`, ou `error`. Survolez-la pour connaître la raison.
+- Si la note change pendant qu'une vérification est en cours, le résultat est abandonné plutôt qu'appliqué à des positions périmées.
+
+### Ce qui est ignoré dans une note
+
+Avec **Ignore Markdown syntax** (activé par défaut), le plugin ne vérifie pas :
+
+- le frontmatter, les blocs de code (y compris indentés ou imbriqués dans une liste) et le code en ligne ;
+- les formules mathématiques ;
+- les cibles de liens ; pour un wikilink, seul l'alias (ou la légende d'un embed) est vérifié, et un wikilink sans alias est ignoré en entier ;
+- le type des callouts (`> [!note]`), l'étiquette des notes de bas de page et les définitions de liens de référence (le titre et le texte restent vérifiés) ;
+- les marqueurs de titres, de listes et de citations.
+
+Une faute dont la plage recouvre du texte ignoré (lien, code en ligne, note de bas de page...) est écartée sans message : appliquer la suggestion réécrirait ce texte. Les marqueurs d'emphase (`*`, `_`, `~`, `=`) ne comptent pas.
+
+### Commandes
+
+| Commande | Effet |
+| --- | --- |
+| **Check the current note** | Lance une vérification tout de suite et signale aussitôt les erreurs de connexion |
+| **Clear highlights** | Retire les soulignements de la note courante |
+| **Toggle checking as you type** | Bascule entre vérification pendant la frappe et vérification à la demande |
+
+Attribuez-leur des raccourcis dans *Paramètres → Raccourcis clavier*.
+
+## Réglages
+
+| Réglage | Signification |
+| --- | --- |
+| **Grammar checker** | Le moteur à utiliser, avec son adresse ou l'installation du moteur intégré |
+| **Check as you type** | Revérifier peu après l'arrêt de la frappe |
+| **Typing delay** | Délai d'attente, de 300 à 5000 ms (1200 par défaut) |
+| **Grammar mistakes** | Signaler les fautes de grammaire |
+| **Spelling mistakes** | Signaler les mots inconnus |
+| **Ignore Markdown syntax** | Neutraliser code, maths, cibles de liens et frontmatter avant la vérification |
+| **Maximum note length** | Nombre de caractères vérifiés en une passe (60 000 par défaut) ; au-delà, la note est vérifiée jusqu'à cette limite et la barre d'état affiche `partial` |
+| **Personal dictionary** | Mots jamais signalés comme mal orthographiés, un par ligne |
+| **Ignored rules** | Identifiants de règles Grammalecte jamais signalées, un par ligne |
+
+Les identifiants de règles ressemblent à `g3__conf_marre_mare__b2_a1_1`. L'entrée de menu
+*Ignore this rule* remplit cette liste pour vous.
+
+Les intitulés des réglages et des commandes restent en anglais dans l'interface d'Obsidian ;
+cette page les cite tels qu'ils s'affichent.
+
+## Problèmes courants
+
+- **Le test du serveur échoue** : vérifiez que `grammalecte-server.py` tourne, que l'adresse et le port correspondent, et que l'adresse est en `https://` si le serveur n'est pas sur cette machine.
+- **Le moteur intégré demande une réinstallation** : un fichier ne correspond plus à son empreinte d'installation. Appuyez sur **Install / update**.
+- **Le moteur intégré ne répond plus** : après un délai dépassé (30 s pour une vérification), le plugin abandonne ce worker et en démarre un neuf à l'appel suivant.
+- **Un message de statut `partial`** : la note dépasse **Maximum note length**. Augmentez la limite, ou vérifiez la note par morceaux.
