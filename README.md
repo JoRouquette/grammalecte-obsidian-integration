@@ -1,4 +1,4 @@
-# Grammalecte for Obsidian
+# Correcteur Grammalecte for Obsidian
 
 French grammar and spell checking inside Obsidian, powered by
 [Grammalecte](https://grammalecte.net). Mistakes are underlined while you write;
@@ -26,8 +26,8 @@ click one to read the explanation and apply a correction.
 ## Install
 
 This plugin is not in the community catalogue. Copy `main.js`, `manifest.json`
-and `styles.css` into `<vault>/.obsidian/plugins/grammalecte/`, then enable
-**Grammalecte** in *Settings → Community plugins*.
+and `styles.css` into `<vault>/.obsidian/plugins/correcteur-grammalecte/`, then enable
+**Correcteur Grammalecte** in *Settings → Community plugins*.
 
 To build from source:
 
@@ -39,7 +39,7 @@ pnpm run build
 ## Choosing a backend
 
 Grammalecte itself is not part of the plugin. Pick where the checking happens in
-*Settings → Grammalecte → Grammar checker*; everything else behaves the same.
+*Settings → Correcteur Grammalecte → Grammar checker*; everything else behaves the same.
 
 | Backend | Setup | Where your text goes | Mobile |
 | --- | --- | --- | --- |
@@ -73,16 +73,28 @@ must use `https://`, except on this machine (`localhost`, `127.0.0.0/8`,
 `[::1]`); plain HTTP to another host is refused unless you allow it in the
 settings.
 
+Network use, in full:
+
+- **Local server**: requests go to the URL you set, on this machine by default.
+- **Remote server**: your note text is sent to the URL you set.
+- **Bundled engine**: one download of the official Grammalecte browser extension
+  from addons.mozilla.org when you press **Install / update**. No note text is
+  sent.
+- The plugin has no telemetry, no analytics, no account and no advertising.
+
+The bundled engine's worker is set up to refuse network access. Treat that as a
+safeguard, not as a security boundary.
+
 ### Bundled engine (offline)
 
 Choose *Bundled engine* and press **Install / update**. The plugin downloads the
 official Grammalecte browser extension from addons.mozilla.org and extracts the
 ~9 MB of engine and dictionary files it needs into
-`<vault>/.obsidian/plugins/grammalecte/engine/`.
+`<vault>/.obsidian/plugins/correcteur-grammalecte/engine/`.
 
 Checking then runs inside Obsidian, in a Web Worker, so typing stays responsive.
-Nothing leaves your device. The first check after each start takes a moment
-while the dictionary loads, and the loaded engine costs roughly 40 MB of heap
+The text is checked locally and is not sent anywhere.
+The first check after each start takes a moment while the dictionary loads, and the loaded engine costs roughly 40 MB of heap
 (measured on desktop) — on an old phone, a remote server may be the better
 trade.
 
@@ -156,6 +168,11 @@ Tests that need a Grammalecte server are skipped unless one is reachable
 the engine is installed in `engine/`.
 
 ## Credits
+
+This plugin is a fork of
+[grammalecte-obsidian](https://github.com/mpeterschmitt/grammalecte-obsidian) by
+unurled, published under the MIT licence. The original copyright notice is kept
+in [LICENSE](LICENSE).
 
 Grammalecte is written by Olivier R. and released under the GPL v3. This plugin
 only drives it: the engine is downloaded from the official releases and is not

@@ -1,8 +1,8 @@
 {
-	"name": "grammalecte-obsidian",
+	"name": "correcteur-grammalecte",
 	"version": "1.0.0",
 	"description": "French grammar and spell checking for Obsidian, powered by Grammalecte.",
-	"author": "unurled <obsidian@unurled.me>",
+	"author": "Jonathan Rouquette",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {
