@@ -167,6 +167,34 @@ Tests that need a Grammalecte server are skipped unless one is reachable
 (`GRAMMALECTE_SERVER` overrides the URL), and the engine tests are skipped until
 the engine is installed in `engine/`.
 
+### Releasing
+
+Versions follow [Semantic Versioning](https://semver.org): `major.minor.patch`,
+with no `v` prefix and no pre-release suffix. Obsidian reads the version from
+`manifest.json` and expects the release tag to match it exactly.
+
+1. Run the **Bump version** workflow on `main` and pick `patch`, `minor` or
+   `major`. It pushes a `chore/bump-version-X.Y.Z` branch and links to the pull
+   request in the run summary.
+2. Open that pull request, check it, and merge it.
+3. The **Release Obsidian plugin** workflow then builds the plugin and creates a
+   **draft** release tagged with the new version.
+4. Check the draft's files (`main.js`, `manifest.json`, and `styles.css` if
+   there is one), then publish it. The tag is created at that moment.
+
+When the release workflow runs after the merge, it refuses a version that is not
+a plain `x.y.z`, that differs between `manifest.json` and `package.json`, or that
+is not higher than the latest tag. A version that already has a tag is skipped
+with nothing to release. A draft has no tag until it is published, so it does not
+count in that comparison.
+
+The first release, `1.0.0`, needs no bump: `manifest.json` already says `1.0.0`.
+Start it by running the **Release Obsidian plugin** workflow by hand from `main`.
+
+If a run fails after a draft was created, publish or delete that draft before
+running the workflow again: it refuses to create a second release for the same
+tag.
+
 ## Credits
 
 This plugin is a fork of

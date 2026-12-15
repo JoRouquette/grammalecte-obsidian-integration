@@ -43,8 +43,11 @@ jobs:
                   min_app_version="$(jq -r .minAppVersion manifest.json)"
                   listed_min_app_version="$(jq -r --arg v "$version" '.[$v] // empty' versions.json)"
 
-                  if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-                    echo "manifest.json version '$version' is not of the form x.y.z." >&2
+                  # SemVer 2.0 core only: three numbers, no leading zeros. Obsidian does
+                  # not accept pre-release or build suffixes, and the tag must be the bare version.
+                  semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+                  if ! [[ "$version" =~ $semver ]]; then
+                    echo "manifest.json version '$version' is not a plain SemVer x.y.z (no leading zeros, no suffix)." >&2
                     exit 1
                   fi
                   if [ "$version" != "$package_version" ]; then
@@ -64,6 +67,13 @@ jobs:
                     echo "Tag $version already exists: nothing to release." >> "$GITHUB_STEP_SUMMARY"
                     echo "needed=false" >> "$GITHUB_OUTPUT"
                   elif printf '%s' "$lookup" | grep -q 'HTTP 404'; then
+                    # A new version must be higher than every version already tagged.
+                    refs="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags" --paginate --jq '.[].ref')"
+                    highest="$(printf '%s\n' "$refs" | sed 's|^refs/tags/||' | grep -E "$semver" | sort -V | tail -n 1 || true)"
+                    if [ -n "$highest" ] && [ "$(printf '%s\n%s\n' "$highest" "$version" | sort -V | tail -n 1)" != "$version" ]; then
+                      echo "Version $version is not higher than the latest tagged version $highest." >&2
+                      exit 1
+                    fi
                     echo "needed=true" >> "$GITHUB_OUTPUT"
                   else
                     echo "Could not look up tag $version: $lookup" >&2
