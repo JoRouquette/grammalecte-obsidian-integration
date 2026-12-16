@@ -9,7 +9,8 @@ import {
 } from "obsidian";
 import type GrammalectePlugin from "../main";
 import { ServerProvider } from "../providers";
-import { serverUrl, type ProviderId } from "../settings";
+import { KNOWN_CATEGORIES, categoryLabel } from "../editor/bulk";
+import { serverUrl, type AmbiguityPolicy, type ProviderId } from "../settings";
 import { checkServerUrl } from "../url";
 import { engineStatus, installEngine, removeEngine } from "../engine/installer";
 
@@ -208,6 +209,27 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				],
 			},
 			{
+				heading: "Bulk fixes",
+				rows: [
+					{
+						name: "Several suggestions",
+						desc: "What a bulk fix does with an issue whose rule offers more than one correction.",
+						render: (setting) =>
+							setting.addDropdown((dropdown) =>
+								dropdown
+									.addOption("skip", "Leave it alone")
+									.addOption("first", "Take the first suggestion")
+									.setValue(this.plugin.settings.bulkFixAmbiguity)
+									.onChange(async (value) => {
+										this.plugin.settings.bulkFixAmbiguity = value as AmbiguityPolicy;
+										await this.plugin.saveSettings(false);
+									}),
+							),
+					},
+					...this.bulkFamilyRows(),
+				],
+			},
+			{
 				heading: "Exceptions",
 				rows: [
 					this.listRow(
@@ -237,6 +259,26 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 					}),
 				),
 		};
+	}
+
+	/** One toggle per rule family that the "fix typography" commands may correct. */
+	private bulkFamilyRows(): Row[] {
+		const chosen = this.plugin.settings.bulkFixCategories;
+		const families = [...KNOWN_CATEGORIES, ...chosen.filter((family) => !KNOWN_CATEGORIES.includes(family))];
+		return families.map((family) => ({
+			name: `Fix: ${categoryLabel(family)}`,
+			desc: `Rule family "${family}". Ticked families are corrected by the "Fix typography" commands.`,
+			render: (setting: Setting) =>
+				setting.addToggle((toggle) =>
+					toggle.setValue(chosen.includes(family)).onChange(async (value) => {
+						const list = this.plugin.settings.bulkFixCategories;
+						const index = list.indexOf(family);
+						if (value && index < 0) list.push(family);
+						if (!value && index >= 0) list.splice(index, 1);
+						await this.plugin.saveSettings(false);
+					}),
+				),
+		}));
 	}
 
 	private listRow(name: string, desc: string, values: string[]): Row {

@@ -61,6 +61,16 @@ export function issueAt(view: EditorView, pos: number): Issue | null {
 	return found;
 }
 
+/** Every issue currently shown in the editor, with its up-to-date offsets. */
+export function allIssues(view: EditorView): Issue[] {
+	const found: Issue[] = [];
+	view.state.field(issuesField).between(0, view.state.doc.length, (from, to, decoration) => {
+		const spec = decoration.spec as IssueSpec;
+		if (spec.issue) found.push({ ...spec.issue, from, to });
+	});
+	return found;
+}
+
 function checkerViewPlugin(plugin: GrammalectePlugin) {
 	return ViewPlugin.fromClass(
 		class implements PluginValue {

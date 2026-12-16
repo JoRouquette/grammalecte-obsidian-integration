@@ -1,5 +1,14 @@
 export type ProviderId = "local" | "remote" | "js";
 
+/** What a bulk fix does with an issue whose rule offers several corrections. */
+export type AmbiguityPolicy = "skip" | "first";
+
+/** Bounds on the stored list of families, so that a damaged file cannot flood the settings tab. */
+const MAX_FAMILIES = 64;
+const MAX_FAMILY_LENGTH = 40;
+
+export const AMBIGUITY_POLICIES: readonly AmbiguityPolicy[] = ["skip", "first"];
+
 export interface GrammalecteSettings {
 	provider: ProviderId;
 	localServerUrl: string;
@@ -20,6 +29,10 @@ export interface GrammalecteSettings {
 	ignoredWords: string[];
 	/** Max characters sent in a single check. */
 	maxTextLength: number;
+	/** Grammalecte rule families (`apos`, `nbsp`, ...) that the "fix typography" commands correct. */
+	bulkFixCategories: string[];
+	/** What a bulk fix does with an issue that has several suggestions. */
+	bulkFixAmbiguity: AmbiguityPolicy;
 }
 
 export const DEFAULT_SETTINGS: GrammalecteSettings = {
@@ -38,6 +51,9 @@ export const DEFAULT_SETTINGS: GrammalecteSettings = {
 	ignoredRules: [],
 	ignoredWords: [],
 	maxTextLength: 60000,
+	// Families with a single obvious correction: punctuation, spacing and apostrophes.
+	bulkFixCategories: ["apos", "nbsp", "unit", "esp", "typo", "num"],
+	bulkFixAmbiguity: "skip",
 };
 
 export function serverUrl(settings: GrammalecteSettings): string {
@@ -76,6 +92,8 @@ export function sanitizeSettings(raw: unknown): GrammalecteSettings {
 		const value = Object.prototype.hasOwnProperty.call(raw, key) ? raw[key] : undefined;
 		if (key === "provider") {
 			if (PROVIDERS.includes(value as ProviderId)) settings[key] = value;
+		} else if (key === "bulkFixAmbiguity") {
+			if (AMBIGUITY_POLICIES.includes(value as AmbiguityPolicy)) settings[key] = value;
 		} else if (typeof fallback === "boolean") {
 			if (typeof value === "boolean") settings[key] = value;
 		} else if (typeof fallback === "string") {
@@ -87,6 +105,14 @@ export function sanitizeSettings(raw: unknown): GrammalecteSettings {
 				Number.isFinite(value) &&
 				(!bounds || (Number.isInteger(value) && value >= bounds[0] && value <= bounds[1]));
 			if (valid) settings[key] = value;
+		} else if (key === "bulkFixCategories") {
+			if (Array.isArray(value)) {
+				const families = value
+					.filter((item): item is string => typeof item === "string")
+					.map((item) => item.trim())
+					.filter((item) => item !== "" && item.length <= MAX_FAMILY_LENGTH);
+				settings[key] = [...new Set(families)].slice(0, MAX_FAMILIES);
+			}
 		} else if (Array.isArray(fallback)) {
 			if (Array.isArray(value)) {
 				settings[key] = value.filter((item): item is string => typeof item === "string" && item !== "");

@@ -8,6 +8,8 @@ export interface Issue {
 	message: string;
 	suggestions: string[];
 	ruleId: string;
+	/** The family Grammalecte files the rule under (apos, nbsp, ...), or "spelling". */
+	category?: string;
 	word: string;
 	/** The same range as the checker saw it, with Markdown syntax blanked. Set by the checker. */
 	visible?: string;
@@ -82,6 +84,7 @@ export function toIssue(
 			message: e.sMessage,
 			suggestions: e.aSuggestions ?? [],
 			ruleId: e.sRuleId,
+			category: typeof e.sType === "string" && e.sType !== "" ? e.sType : undefined,
 			word: text.slice(from, to),
 			url: e.URL || undefined,
 		};
@@ -94,6 +97,7 @@ export function toIssue(
 		message: `Mot inconnu : ${e.sValue}`,
 		suggestions: [],
 		ruleId: "spelling",
+		category: "spelling",
 		word: text.slice(from, to) || e.sValue,
 	};
 }

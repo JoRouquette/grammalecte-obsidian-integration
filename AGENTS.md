@@ -52,3 +52,7 @@ src/
   git-ignored.
 - Results are dropped if the document changed while a check was in flight,
   because the offsets would be stale.
+- The plugin is not built for one person. A value or a list chosen for the
+  maintainer's own needs (a rule family, a default, an exclusion) must be a
+  setting, with a safe default, so that other users can change it. Do not
+  hard-code a choice that only suits one workflow.

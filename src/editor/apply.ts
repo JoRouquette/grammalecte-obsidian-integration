@@ -19,7 +19,7 @@ const MIN_REPLACEMENT_LIMIT = 200;
  * longer than what it replaces, or that holds line breaks, control characters or
  * bidirectional overrides.
  */
-function isBoundedReplacement(rangeLength: number, replacement: string): boolean {
+export function isBoundedReplacement(rangeLength: number, replacement: string): boolean {
 	if (replacement.length > Math.max(MIN_REPLACEMENT_LIMIT, 4 * rangeLength)) return false;
 	for (let i = 0; i < replacement.length; i++) {
 		const code = replacement.charCodeAt(i);

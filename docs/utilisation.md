@@ -87,6 +87,7 @@ pas une frontière de sécurité.
   - **Ignore this rule** fait taire cette règle Grammalecte partout ;
   - **Add to personal dictionary** fait taire ce mot partout ;
   - **Learn more** ouvre la page d'explication de Grammalecte, quand la règle en a une.
+- Quand la note contient plusieurs fautes de la même règle ou du même type, le menu propose aussi **Fix the N occurrences of this rule** et **Fix all N issues of type …** (voir [Corriger plusieurs fautes d'un coup](#corriger-plusieurs-fautes-dun-coup)).
 - L'icône du ruban (✓) vérifie la note courante à la demande.
 - La barre d'état indique le nombre de fautes de la note, `no issue`, ou `error`. Survolez-la pour connaître la raison.
 - Si la note change pendant qu'une vérification est en cours, le résultat est abandonné plutôt qu'appliqué à des positions périmées.
@@ -110,8 +111,25 @@ Une faute dont la plage recouvre du texte ignoré (lien, code en ligne, note de 
 | **Check the current note** | Lance une vérification tout de suite et signale aussitôt les erreurs de connexion |
 | **Clear highlights** | Retire les soulignements de la note courante |
 | **Toggle checking as you type** | Bascule entre vérification pendant la frappe et vérification à la demande |
+| **Fix typography in the note** | Revérifie la note, puis corrige toutes les fautes des familles cochées dans les réglages |
+| **Fix typography in the selection** | Idem, limité au texte sélectionné |
+| **Fix every issue in the note (asks first)** | Corrige les fautes de toutes les familles, après avoir listé leur nombre par règle et demandé confirmation ; les fautes à plusieurs suggestions suivent le réglage « Several suggestions » |
 
 Attribuez-leur des raccourcis dans *Paramètres → Raccourcis clavier*.
+
+### Corriger plusieurs fautes d'un coup
+
+Grammalecte signale beaucoup de fautes qui n'ont qu'une seule correction : une apostrophe droite à remplacer par une apostrophe typographique, une espace à remplacer par une espace insécable, deux espaces de suite. Les corriger une à une est fastidieux.
+
+- Depuis le menu de correction : **Fix the N occurrences of this rule** (même identifiant de règle) et **Fix all N issues of type …** (même famille Grammalecte, comme `apos` ou `nbsp`).
+- Depuis la palette de commandes : les trois commandes ci-dessus.
+
+Chaque correction passe par les mêmes contrôles qu'une suggestion appliquée seule : le texte doit être inchangé depuis la vérification, le remplacement doit avoir une taille raisonnable, et la syntaxe Markdown n'est pas touchée. Toutes les modifications forment une seule transaction : un seul Ctrl+Z les annule toutes. Une faute qui ne peut pas être corrigée sans risque est laissée telle quelle et comptée dans la notice, par exemple `12 fixed, 3 left alone (3 with several suggestions)`.
+
+Rien n'est figé dans le code, les réglages de la section *Bulk fixes* décident de ce qui est corrigé :
+
+- **Several suggestions** : laisser la faute de côté (par défaut) ou prendre la première suggestion.
+- **Fix: …** : un interrupteur par famille de règles Grammalecte. Par défaut : apostrophe typographique, espace insécable, espace avant une unité, espace en trop, signes typographiques et mise en forme des nombres. Vous pouvez en cocher d'autres, y compris des familles que Grammalecte désactive par défaut (`ocr`, `mapos`, `liga`, `poncfin` ; activez-les d'abord dans les options du serveur), ou tout décocher.
 
 ## Réglages
 
@@ -126,6 +144,8 @@ Attribuez-leur des raccourcis dans *Paramètres → Raccourcis clavier*.
 | **Maximum note length** | Nombre de caractères vérifiés en une passe (60 000 par défaut) ; au-delà, la note est vérifiée jusqu'à cette limite et la barre d'état affiche `partial` |
 | **Personal dictionary** | Mots jamais signalés comme mal orthographiés, un par ligne |
 | **Ignored rules** | Identifiants de règles Grammalecte jamais signalées, un par ligne |
+| **Several suggestions** | Ce que fait une correction groupée d'une faute qui a plusieurs suggestions : la laisser, ou prendre la première |
+| **Fix: …** | Un interrupteur par famille de règles corrigée par les commandes *Fix typography* |
 
 Les identifiants de règles ressemblent à `g3__conf_marre_mare__b2_a1_1`. L'entrée de menu
 *Ignore this rule* remplit cette liste pour vous.

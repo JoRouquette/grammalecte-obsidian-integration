@@ -208,6 +208,13 @@ export class PluginSettingTab {
 
 export class MarkdownView {}
 
+export class Modal {
+	contentEl = { empty: vi.fn(), createEl: vi.fn() };
+	constructor(public app: App) {}
+	open(): void {}
+	close(): void {}
+}
+
 /** Chainable no-op builder, enough to construct settings screens. */
 export class Setting {
 	constructor(public containerEl: unknown) {}

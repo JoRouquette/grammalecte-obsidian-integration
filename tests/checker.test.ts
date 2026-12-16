@@ -314,3 +314,75 @@ describe("Checker.checkView stale results", () => {
 		expect(plugin.setStatus).toHaveBeenLastCalledWith(0, false);
 	});
 });
+
+describe("Checker.lastOutcome", () => {
+	it("is ok after a check that painted its result", async () => {
+		const { provider, calls } = controlledProvider();
+		createProvider.mockReturnValue(provider);
+		const checker = new Checker(fakePlugin() as never);
+		const view = fakeView("a");
+		const done = checker.checkView(view as never);
+		await flush();
+		calls[0]!.result.resolve([]);
+		await done;
+		expect(checker.lastOutcome(view as never)).toEqual({ ok: true, truncated: false });
+	});
+
+	it("reports a truncated note", async () => {
+		const { provider, calls } = controlledProvider();
+		createProvider.mockReturnValue(provider);
+		const checker = new Checker(fakePlugin({ maxTextLength: 3 }) as never);
+		const view = fakeView("abcdefgh");
+		const done = checker.checkView(view as never);
+		await flush();
+		calls[0]!.result.resolve([]);
+		await done;
+		expect(checker.lastOutcome(view as never)?.truncated).toBe(true);
+	});
+
+	it("is not ok after a failed check, and forgetOutcome clears it", async () => {
+		const { provider, calls } = controlledProvider();
+		createProvider.mockReturnValue(provider);
+		const checker = new Checker(fakePlugin() as never);
+		const view = fakeView("a");
+		const done = checker.checkView(view as never);
+		await flush();
+		calls[0]!.result.reject(new Error("down"));
+		await done;
+		expect(checker.lastOutcome(view as never)?.ok).toBe(false);
+		checker.forgetOutcome(view as never);
+		expect(checker.lastOutcome(view as never)).toBeUndefined();
+	});
+
+	it("is not ok when the document changed during the check", async () => {
+		const { provider, calls } = controlledProvider();
+		createProvider.mockReturnValue(provider);
+		const checker = new Checker(fakePlugin({ checkAsYouType: true }) as never);
+		const view = fakeView("a");
+		const done = checker.checkView(view as never);
+		await flush();
+		view.text = "ab";
+		calls[0]!.result.resolve([issue({})]);
+		await done;
+		expect(checker.lastOutcome(view as never)?.ok).toBe(false);
+		expect(view.dispatch).not.toHaveBeenCalled();
+	});
+
+	it("is not overwritten by the late failure of a check dropped by a reload", async () => {
+		const { provider: oldProvider, calls: oldCalls } = controlledProvider();
+		const { provider: newProvider, calls: newCalls } = controlledProvider();
+		createProvider.mockReturnValueOnce(oldProvider).mockReturnValueOnce(newProvider);
+		const checker = new Checker(fakePlugin() as never);
+		const view = fakeView("a");
+		void checker.checkView(view as never);
+		await flush();
+		checker.reload();
+		const fresh = checker.checkView(view as never);
+		await flush();
+		newCalls[0]!.result.resolve([]);
+		await fresh;
+		oldCalls[0]!.result.reject(new Error("unloaded"));
+		await flush();
+		expect(checker.lastOutcome(view as never)?.ok).toBe(true);
+	});
+});
