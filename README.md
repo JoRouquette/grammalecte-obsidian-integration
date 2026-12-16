@@ -137,7 +137,8 @@ can fix them together.
 Every fix goes through the same checks as a single suggestion: the text must be
 unchanged since the check, the replacement must be of reasonable length, and
 Markdown syntax is left alone. All the changes land in one transaction, so one
-undo reverts them all. Issues that cannot be fixed safely are left alone and
+undo reverts them all. Blanks at the start or the end of a line are never changed, since they can be a
+Markdown hard line break or a list indentation. Issues that cannot be fixed safely are left alone and
 counted in the notice, for instance `12 fixed, 3 left alone (3 with several
 suggestions)`.
 

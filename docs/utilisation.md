@@ -124,7 +124,7 @@ Grammalecte signale beaucoup de fautes qui n'ont qu'une seule correction : une a
 - Depuis le menu de correction : **Fix the N occurrences of this rule** (même identifiant de règle) et **Fix all N issues of type …** (même famille Grammalecte, comme `apos` ou `nbsp`).
 - Depuis la palette de commandes : les trois commandes ci-dessus.
 
-Chaque correction passe par les mêmes contrôles qu'une suggestion appliquée seule : le texte doit être inchangé depuis la vérification, le remplacement doit avoir une taille raisonnable, et la syntaxe Markdown n'est pas touchée. Toutes les modifications forment une seule transaction : un seul Ctrl+Z les annule toutes. Une faute qui ne peut pas être corrigée sans risque est laissée telle quelle et comptée dans la notice, par exemple `12 fixed, 3 left alone (3 with several suggestions)`.
+Chaque correction passe par les mêmes contrôles qu'une suggestion appliquée seule : le texte doit être inchangé depuis la vérification, le remplacement doit avoir une taille raisonnable, et la syntaxe Markdown n'est pas touchée. Toutes les modifications forment une seule transaction : un seul Ctrl+Z les annule toutes. Les espaces en début ou en fin de ligne ne sont jamais modifiés, car ils peuvent former un saut de ligne dur ou une indentation de liste. Une faute qui ne peut pas être corrigée sans risque est laissée telle quelle et comptée dans la notice, par exemple `12 fixed, 3 left alone (3 with several suggestions)`.
 
 Rien n'est figé dans le code, les réglages de la section *Bulk fixes* décident de ce qui est corrigé :
 

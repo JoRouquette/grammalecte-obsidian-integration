@@ -110,7 +110,12 @@ export default class GrammalectePlugin extends Plugin {
 			name,
 			editorCallback: () => {
 				const view = this.activeEditorView();
-				if (view) void checkAndFix(this, view, scope, selectionOnly);
+				if (view) {
+					checkAndFix(this, view, scope, selectionOnly).catch((error: unknown) => {
+						console.error("Grammalecte: bulk fix failed", error);
+						new Notice("Grammalecte: the bulk fix failed, nothing was changed. See the console.");
+					});
+				}
 			},
 		});
 	}

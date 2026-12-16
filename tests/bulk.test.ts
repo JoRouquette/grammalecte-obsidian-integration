@@ -29,6 +29,14 @@ function viewOf(doc: string) {
 const any: BulkOptions = { match: () => true, ambiguity: "skip" };
 
 describe("planBulkFix", () => {
+	it("leaves blanks at the very start and the very end of the note alone", () => {
+		const start = "  a";
+		const end = "a  ";
+		const atStart = planBulkFix(viewOf(start), [issue(start, "  ", { from: 0, suggestions: [" "], category: "esp" })], any);
+		const atEnd = planBulkFix(viewOf(end), [issue(end, "  ", { from: 1, suggestions: [" "], category: "esp" })], any);
+		expect([atStart.fixed, atStart.unsafe]).toEqual([0, 1]);
+		expect([atEnd.fixed, atEnd.unsafe]).toEqual([0, 1]);
+	});
 	it("leaves blanks at the edge of a line alone, they can be a hard line break or an indentation", () => {
 		const doc = "a  \nb\n  - item\nc  d";
 		const issues = [
