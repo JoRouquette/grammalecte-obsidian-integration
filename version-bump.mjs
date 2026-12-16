@@ -8,7 +8,7 @@ import { fileURLToPath } from 'url';
  */
 export function bumpVersion(targetVersion, dir = '.') {
 	if (!targetVersion) {
-		throw new Error('npm_package_version is not set; run this script through `npm version`.');
+		throw new Error('npm_package_version is not set; pass the target version in that environment variable.');
 	}
 	const manifestPath = join(dir, 'manifest.json');
 	const versionsPath = join(dir, 'versions.json');

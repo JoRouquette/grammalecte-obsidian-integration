@@ -8,36 +8,80 @@ Les versions suivent [SemVer](https://semver.org) : `majeure.mineure.correctif`,
 `v` et sans suffixe de préversion. Obsidian lit la version dans `manifest.json` et attend que
 l'étiquette (tag) de la release lui soit identique.
 
-- `manifest.json` et `package.json` portent la même version.
-- La version doit être strictement supérieure à la plus haute étiquette existante.
-- Une version qui a déjà une étiquette est ignorée : il n'y a rien à publier.
-- Un brouillon de release n'a pas d'étiquette tant qu'il n'est pas publié, donc il ne compte pas dans cette comparaison.
+La version n'est plus choisie à la main : [semantic-release](https://semantic-release.gitbook.io/)
+la calcule à partir des [Conventional Commits](https://www.conventionalcommits.org) qui arrivent
+sur `main`.
+
+| Commit sur `main` | Version |
+| --- | --- |
+| `fix:`, `perf:`, `revert:` | correctif |
+| `feat:` | mineure |
+| `!` après le type, ou un pied de page `BREAKING CHANGE:` | majeure |
+| `docs:`, `test:`, `refactor:`, `build:`, `ci:`, `style:`, `chore:` | aucune release |
+
+L'étiquette est la version nue (`1.2.3`). `manifest.json`, `package.json` et `versions.json` sont
+mis à jour par le workflow, dans le commit de release, avec le `CHANGELOG.md`.
 
 ## Déroulé
 
-1. Lancer le workflow **Bump version** sur `main` et choisir `patch`, `minor` ou `major`. Il pousse une branche `chore/bump-version-X.Y.Z` et met le lien de la pull request dans le résumé de l'exécution.
-2. Ouvrir cette pull request, la relire et la fusionner. Les workflows lancés avec le jeton du workflow ne se déclenchent pas sur la branche poussée par ce même jeton : le lint tourne à l'ouverture de la pull request, pas avant.
-3. Le workflow **Release Obsidian plugin** construit alors le plugin et crée une release en **brouillon**, étiquetée avec la nouvelle version.
-4. Vérifier les fichiers du brouillon (`main.js`, `manifest.json` et `styles.css`), puis le publier. L'étiquette est créée à ce moment-là.
+À chaque poussée sur `main`, le workflow **Release Obsidian plugin** :
 
-Aucun tag, aucune release et aucun lancement de workflow ne se fait sans validation humaine : la
-publication du brouillon est le geste qui rend la version publique.
+1. calcule la version suivante à blanc (job `plan`) et s'arrête s'il n'y a rien à publier ;
+2. vérifie, construit et atteste le plugin à cette version (jobs `build` et `attest`) ;
+3. attend votre approbation de l'environnement `release` ;
+4. une fois approuvé, écrit la version, la committe sur `main`, crée l'étiquette puis une release en **brouillon** avec `main.js`, `manifest.json` et `styles.css` (job `release`).
 
-## Première version
+Vérifier les fichiers du brouillon, puis le publier : c'est ce geste qui rend la version publique.
+Aucun commit de release, aucune étiquette et aucune release ne se fait sans votre approbation. Les
+jobs `plan`, `build` et `attest` tournent seuls et ne publient aucune release. `attest` enregistre toutefois une attestation de provenance, y compris pour une version dont l'exécution sera ensuite rejetée ou périmée. Elle désigne le commit de `main` qui a servi à construire, pas le commit de release, qui ajoute seulement la version et le `CHANGELOG.md`.
 
-La version `1.0.0` n'a pas besoin de montée de version : `manifest.json` la porte déjà. Elle se
-lance en démarrant à la main le workflow **Release Obsidian plugin** depuis `main`.
+Le job `release` refuse de continuer :
+
+- si `main` a bougé depuis le début de l'exécution ;
+- si les fichiers téléchargés ne sont pas ceux qui ont été construits (empreinte comparée dans `attest` puis dans `release`) ;
+- si la version recalculée n'est pas celle qui a été planifiée, ou si le manifeste construit diffère du manifeste à committer.
+
+Il n'y a alors rien de publié.
+
+**Exécution périmée.** Tout push sur `main` pendant qu'une exécution attend votre approbation la rend
+périmée : l'approuver échoue sur « main moved ». Rejetez-la, puis approuvez l'exécution la plus
+récente, qui replanifie la release. Tant que la périmée n'est pas rejetée ou terminée, la suivante
+reste en file.
+
+**Fenêtre de publication.** Le commit de release, qui met `manifest.json` à la nouvelle version, est sur `main` et l'étiquette existe avant que le brouillon soit publié. Publiez le brouillon sans tarder après l'approbation. Une version étiquetée mais jamais publiée est comptée par semantic-release : la suivante repart de cette étiquette et saute la version. Pour défaire une release : supprimez le brouillon, puis l'étiquette distante, puis annulez le commit de release par une pull request (`git revert`). Sa fusion relance `plan` : l'exécution qui suit annonce de nouveau la version tant que les commits `fix` sont dans l'historique, donc rejetez-la si vous ne voulez pas republier. Pour maintenir la release, recréez le brouillon à la main (voir « Quand un workflow échoue » : n'y supprimez pas l'étiquette).
+
+## Mise en place (une seule fois)
+
+À faire **avant** de fusionner la pull request qui introduit ce workflow.
+
+- **Environnement `release`** : dans les réglages du dépôt, créer l'environnement `release`, y ajouter un relecteur obligatoire et limiter les branches de déploiement à `main`. Laisser « Prevent self-review » désactivé tant que vous êtes le seul relecteur, sinon vous ne pouvez pas approuver votre propre exécution. Un environnement qui n'existe pas est créé par GitHub sans aucune protection : la release partirait sans approbation.
+- **Secret `RELEASE_TOKEN`** : à enregistrer comme secret **de l'environnement `release`**, pas du dépôt. Un secret de dépôt est lisible par n'importe quel workflow du dépôt, donc l'approbation ne le protégerait pas. `main` exige une pull request : ce jeton est celui d'un compte qui peut contourner cette règle. Préférer un jeton à portée limitée à ce dépôt (`contents: write`, sans permission sur les workflows) et à expiration courte.
+- **Contournement du ruleset** : ajouter ce compte à la liste de contournement du ruleset « Protect main ». Cette liste contient des rôles, des équipes ou des GitHub Apps, pas des utilisateurs : sur un dépôt personnel, c'est en pratique le rôle d'administrateur du dépôt (`Repository admin`), et le jeton doit être celui d'un compte qui a ce rôle.
+- **Étiquettes (recommandé)** : le job `plan` tourne à chaque push sur `main` avec le jeton du workflow en écriture (le plugin GitHub le demande même à blanc). Un ruleset d'étiquettes qui réserve la création des étiquettes de version à ce même rôle limite ce que ce job peut faire (il bloque aussi la suppression d'une étiquette par un autre rôle).
+
+Le jeton est dans l'environnement du processus semantic-release. Le script de version n'y tourne plus : la version est écrite dans une étape précédente, sans jeton. Mais ce processus charge encore du code du dépôt : `.github/release/release.config.cjs`, tout fichier de configuration semantic-release à la racine (`.releaserc*`, `release.config.*`, clé `release` de `package.json`), les plugins verrouillés et leurs dépendances, et les commandes `exec`. Relisez toute modification de ces fichiers, de `version-bump.mjs`, de `.github/` et du lockfile de `.github/release/` comme du code sensible. Aucune valeur issue d'un commit (notes, titre) ne doit entrer dans une commande `exec`.
+
+Le jeton à expiration courte doit être renouvelé avant sa date : sinon la release échoue sans autre cause apparente. Le workflow suppose un dépôt public (`git fetch` et `git ls-remote` sans identifiants).
+
+## Avant de fusionner
+
+Contrôler, depuis un clone à jour (`git fetch --tags origin`) :
+
+- `git merge-base --is-ancestor 1.0.0 origin/main` : l'étiquette `1.0.0` doit faire partie de l'historique de `main`, sinon semantic-release ne voit aucune release précédente, calcule de nouveau `1.0.0` et le job `release` échoue sur l'étiquette qui existe déjà ;
+- `git log 1.0.0..origin/main --format=%s` : la liste des commits qui compteront pour la prochaine version ;
+- la stratégie de fusion : en fusion classique, chaque commit de la branche est analysé, donc un `fix` ou un `feat` dans la pull request déclenche une release au merge. En rebase, chaque commit est analysé comme en fusion classique. En squash, c'est le titre qui compte, plus les pieds de page `BREAKING CHANGE:` du message : mettre le titre en `ci:` et relire le corps.
+
+## Première exécution
+
+L'étiquette `1.0.0` existe déjà, sur le commit de la première release publiée (vérifié sur origin le 16/12/2026). Au premier passage sur `main` après la fusion, semantic-release part de cette étiquette : si seuls des commits correctifs (`fix`, `perf`, `revert`) l'ont suivie, le résultat est un correctif, donc `1.0.1`, avec un `CHANGELOG.md` qui ne couvre que ces commits. Un `feat` donnerait `1.1.0`, un changement cassant `2.0.0`. Si aucun commit publiable n'a suivi la dernière étiquette (`docs`, `ci`, `chore`, `test`, `refactor`, `build`, `style`), le `plan` annonce simplement qu'il n'y a rien à publier.
 
 ## Quand un workflow échoue
 
-Le workflow de release refuse :
-
-- une version qui n'est pas de la forme `x.y.z` (zéros de tête interdits) ;
-- une version qui diffère entre `manifest.json` et `package.json` ;
-- une version qui n'est pas supérieure à la dernière étiquette.
-
-Si une exécution échoue après la création d'un brouillon, publiez ou supprimez ce brouillon
-avant de relancer le workflow : il refuse de créer une seconde release pour la même étiquette.
+- Avant l'approbation, rien n'est publié : corrigez et relancez (`workflow_dispatch` sur `main`).
+- Dans le job `release`, l'ordre est : commit de release poussé sur `main`, puis étiquette, puis brouillon. **Ne supprimez pas l'étiquette pour relancer le workflow** : le commit de release est déjà sur `main`, et un rejeu ajouterait une seconde section au `CHANGELOG.md`, un second commit de release et un second brouillon.
+  - Si l'étiquette existe mais pas le brouillon : recréez le brouillon à la main avec `gh release create <version> --draft --verify-tag --title <version> --notes-file <notes> main.js manifest.json styles.css`, depuis le dossier où vous avez téléchargé l'artefact `release-files` de l'exécution. Les notes sont la section de la version dans `CHANGELOG.md`.
+  - Si le commit de release est sur `main` sans étiquette : vérifiez que `main` n'a pas avancé depuis, créez l'étiquette à la main sur ce commit, puis le brouillon comme ci-dessus.
+- Un `plan` sans version annoncée n'est pas une erreur : il n'y a rien à publier.
 
 ## Annuaire des plugins Obsidian
 

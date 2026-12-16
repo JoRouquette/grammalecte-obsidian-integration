@@ -166,27 +166,25 @@ Versions follow [Semantic Versioning](https://semver.org): `major.minor.patch`,
 with no `v` prefix and no pre-release suffix. Obsidian reads the version from
 `manifest.json` and expects the release tag to match it exactly.
 
-1. Run the **Bump version** workflow on `main` and pick `patch`, `minor` or
-   `major`. It pushes a `chore/bump-version-X.Y.Z` branch and links to the pull
-   request in the run summary.
-2. Open that pull request, check it, and merge it.
-3. The **Release Obsidian plugin** workflow then builds the plugin and creates a
-   **draft** release tagged with the new version.
-4. Check the draft's files (`main.js`, `manifest.json`, and `styles.css` if
-   there is one), then publish it. The tag is created at that moment.
+The version is computed from the [Conventional Commits](https://www.conventionalcommits.org)
+that reach `main`, by [semantic-release](https://semantic-release.gitbook.io/):
 
-When the release workflow runs after the merge, it refuses a version that is not
-a plain `x.y.z`, that differs between `manifest.json` and `package.json`, or that
-is not higher than the latest tag. A version that already has a tag is skipped
-with nothing to release. A draft has no tag until it is published, so it does not
-count in that comparison.
+| Commit | Version |
+| --- | --- |
+| `fix:`, `perf:`, `revert:` | patch |
+| `feat:` | minor |
+| `!` after the type, or a `BREAKING CHANGE:` footer | major |
+| `docs:`, `test:`, `refactor:`, `build:`, `ci:`, `style:`, `chore:` | no release |
 
-The first release, `1.0.0`, needs no bump: `manifest.json` already says `1.0.0`.
-Start it by running the **Release Obsidian plugin** workflow by hand from `main`.
+On every push to `main`, the **Release Obsidian plugin** workflow checks whether a
+release is due. If it is, it lints, tests, builds and attests the plugin, then waits
+for the approval of the `release` environment. After that approval it commits the new
+version (`manifest.json`, `versions.json`, `package.json` and `CHANGELOG.md`), creates
+the tag and a **draft** release with `main.js`, `manifest.json` and `styles.css`.
 
-If a run fails after a draft was created, publish or delete that draft before
-running the workflow again: it refuses to create a second release for the same
-tag.
+Check the draft's files, then publish it by hand: that is the moment the release
+becomes public. See [docs/publication.md](docs/publication.md) (in French) for the
+one-time setup and for recovering from a failed run.
 
 ## Credits
 
