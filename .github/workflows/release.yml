@@ -1,15 +1,15 @@
 name: Release Obsidian plugin
 
-# A release is prepared whenever the plugin version changes on main. It is only
-# ever created as a draft: a person reviews it and publishes it by hand, which
-# is also the moment the version tag is created.
+# The version is computed from the Conventional Commits that reach main (see
+# .github/release/release.config.cjs). When a release is due, the plugin is built and
+# attested, then the `release` job waits for the approval of the `release` environment.
+# It commits the new version, creates the tag and a DRAFT release: a person reviews the
+# draft and publishes it by hand.
 on:
     push:
         branches:
             - main
-        paths:
-            - manifest.json
-    # Manual run: the first release, or a retry after a failure.
+    # Manual run: a retry after a failure.
     workflow_dispatch:
 
 permissions: {}
@@ -19,74 +19,51 @@ concurrency:
     cancel-in-progress: false
 
 jobs:
-    check:
+    plan:
+        # Dry run: tells whether a release is due, so that approval is only requested when it is.
         if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            # semantic-release checks that it could push the tag; the dry run writes nothing.
+            contents: write
+        outputs:
+            version: ${{ steps.dry-run.outputs.version }}
+        steps:
+            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+              with:
+                  node-version: 24
+
+            - run: npm ci --ignore-scripts --prefix .github/release
+
+            - id: dry-run
+              name: Compute the next version
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+              run: |
+                  node .github/release/node_modules/semantic-release/bin/semantic-release.js \
+                    --dry-run --extends ./.github/release/release.config.cjs
+                  planned="$(grep '^version=' "$GITHUB_OUTPUT" | cut -d= -f2 || true)"
+                  if [ -z "$planned" ]; then
+                    echo "No release is due." >> "$GITHUB_STEP_SUMMARY"
+                  else
+                    echo "Release $planned is planned. Approve the release environment to publish it as a draft." >> "$GITHUB_STEP_SUMMARY"
+                  fi
+
+    build:
+        needs: plan
+        if: github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''
         runs-on: ubuntu-latest
         timeout-minutes: 15
         permissions:
             contents: read
         outputs:
-            version: ${{ steps.version.outputs.version }}
-            needed: ${{ steps.version.outputs.needed }}
-        steps:
-            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-              with:
-                  persist-credentials: false
-
-            - name: Check the plugin version and look for an existing tag
-              id: version
-              env:
-                  GH_TOKEN: ${{ github.token }}
-              run: |
-                  version="$(jq -r .version manifest.json)"
-                  package_version="$(jq -r .version package.json)"
-                  min_app_version="$(jq -r .minAppVersion manifest.json)"
-                  listed_min_app_version="$(jq -r --arg v "$version" '.[$v] // empty' versions.json)"
-
-                  # SemVer 2.0 core only: three numbers, no leading zeros. Obsidian does
-                  # not accept pre-release or build suffixes, and the tag must be the bare version.
-                  semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
-                  if ! [[ "$version" =~ $semver ]]; then
-                    echo "manifest.json version '$version' is not a plain SemVer x.y.z (no leading zeros, no suffix)." >&2
-                    exit 1
-                  fi
-                  if [ "$version" != "$package_version" ]; then
-                    echo "manifest.json ($version) and package.json ($package_version) differ." >&2
-                    exit 1
-                  fi
-                  if [ "$listed_min_app_version" != "$min_app_version" ]; then
-                    echo "versions.json has '$listed_min_app_version' for $version, manifest.json minAppVersion is '$min_app_version'." >&2
-                    exit 1
-                  fi
-
-                  echo "version=$version" >> "$GITHUB_OUTPUT"
-                  # Only a 404 means "no such tag". Any other failure stops the run
-                  # instead of being read as "no tag yet".
-                  if lookup="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$version" 2>&1)"; then
-                    echo "Tag $version already exists: nothing to release."
-                    echo "Tag $version already exists: nothing to release." >> "$GITHUB_STEP_SUMMARY"
-                    echo "needed=false" >> "$GITHUB_OUTPUT"
-                  elif printf '%s' "$lookup" | grep -q 'HTTP 404'; then
-                    # A new version must be higher than every version already tagged.
-                    refs="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags" --paginate --jq '.[].ref')"
-                    highest="$(printf '%s\n' "$refs" | sed 's|^refs/tags/||' | grep -E "$semver" | sort -V | tail -n 1 || true)"
-                    if [ -n "$highest" ] && [ "$(printf '%s\n%s\n' "$highest" "$version" | sort -V | tail -n 1)" != "$version" ]; then
-                      echo "Version $version is not higher than the latest tagged version $highest." >&2
-                      exit 1
-                    fi
-                    echo "needed=true" >> "$GITHUB_OUTPUT"
-                  else
-                    echo "Could not look up tag $version: $lookup" >&2
-                    exit 1
-                  fi
-
-    build:
-        needs: check
-        if: needs.check.outputs.needed == 'true'
-        runs-on: ubuntu-latest
-        timeout-minutes: 15
-        permissions:
-            contents: read
+            digest: ${{ steps.collect.outputs.digest }}
         steps:
             - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
@@ -104,13 +81,29 @@ jobs:
             - run: pnpm install --frozen-lockfile
             - run: pnpm run lint
             - run: pnpm run test
+
+            # The files are built at the planned version; the release job checks that
+            # semantic-release computes the same one before publishing them.
+            - name: Set the planned version
+              env:
+                  VERSION: ${{ needs.plan.outputs.version }}
+              run: |
+                  npm pkg set "version=$VERSION"
+                  npm_package_version="$VERSION" node version-bump.mjs
+                  [ "$(jq -r .version manifest.json)" = "$VERSION" ]
+                  [ "$(jq -r --arg v "$VERSION" '.[$v]' versions.json)" = "$(jq -r .minAppVersion manifest.json)" ]
+
             - run: pnpm run build
 
+            # The digest travels through the job outputs, not through the artifact: the release
+            # job recomputes it and refuses files that are not the ones that were attested.
             - name: Collect release files
+              id: collect
               run: |
                   mkdir release
-                  cp main.js manifest.json release/
-                  if [ -f styles.css ]; then cp styles.css release/; fi
+                  cp main.js manifest.json styles.css release/
+                  digest="$(cd release && sha256sum main.js manifest.json styles.css | sha256sum | cut -d' ' -f1)"
+                  echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
             - name: Upload release files
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -119,13 +112,11 @@ jobs:
                   path: release/
                   if-no-files-found: error
 
-    publish:
-        needs: [check, build]
-        if: needs.check.outputs.needed == 'true'
+    attest:
+        needs: build
         runs-on: ubuntu-latest
-        timeout-minutes: 15
+        timeout-minutes: 10
         permissions:
-            contents: write
             id-token: write
             attestations: write
         steps:
@@ -135,26 +126,13 @@ jobs:
                   name: release-files
                   path: release
 
-            - name: Check for optional styles
-              id: styles
-              run: |
-                  [ -f release/styles.css ] && echo "exists=true" >> "$GITHUB_OUTPUT" || echo "exists=false" >> "$GITHUB_OUTPUT"
-
-            # The version tag does not exist yet: a draft release has no tag until it
-            # is published. A release left over from an earlier run is detected here,
-            # before anything is attested, so that two releases never share one version.
-            - name: Refuse to duplicate an existing release
+            - name: Check that the files are the ones that were built
               env:
-                  GH_TOKEN: ${{ github.token }}
-                  VERSION: ${{ needs.check.outputs.version }}
+                  EXPECTED: ${{ needs.build.outputs.digest }}
               run: |
-                  releases="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate)"
-                  jq -e . > /dev/null <<< "$releases" || { echo "::error::Unexpected response from the releases API." >&2; exit 1; }
-                  urls="$(jq -r --arg v "$VERSION" '.[] | select(.tag_name == $v) | .html_url' <<< "$releases")"
-                  existing="${urls%%$'\n'*}"
-                  if [ -n "$existing" ]; then
-                    echo "::error::A release for $VERSION already exists ($existing). Check its assets (main.js, manifest.json and styles.css if the plugin has one), then publish it, or delete it and run this workflow again."
-                    echo "A release for $VERSION already exists: $existing. Check its assets (main.js, manifest.json and styles.css if the plugin has one), then publish it, or delete it and run this workflow again." >> "$GITHUB_STEP_SUMMARY"
+                  actual="$(cd release && sha256sum main.js manifest.json styles.css | sha256sum | cut -d' ' -f1)"
+                  if [ -z "$EXPECTED" ] || [ "$actual" != "$EXPECTED" ]; then
+                    echo "::error::The downloaded files differ from the ones that were built."
                     exit 1
                   fi
 
@@ -164,19 +142,81 @@ jobs:
                   subject-path: |
                       release/main.js
                       release/manifest.json
-                      ${{ steps.styles.outputs.exists == 'true' && 'release/styles.css' || '' }}
+                      release/styles.css
 
-            - name: Create the draft release
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  VERSION: ${{ needs.check.outputs.version }}
+    release:
+        # Commits the version, tags it and creates the draft release, after the approval of
+        # the maintainer. It builds nothing: the npm tooling of semantic-release only handles
+        # the files that were built and attested above.
+        needs: [plan, build, attest]
+        if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        environment: release
+        permissions:
+            # The writes below use RELEASE_TOKEN, not the token of the platform.
+            contents: read
+        steps:
+            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            # The files were built from this commit: refuse to publish them with another one.
+            - name: Check that main did not move
               run: |
-                  url="$(gh release create "$VERSION" \
-                    --repo "$GITHUB_REPOSITORY" \
-                    --title "$VERSION" \
-                    --target "$GITHUB_SHA" \
-                    --generate-notes \
-                    --draft \
-                    release/main.js release/manifest.json ${{ steps.styles.outputs.exists == 'true' && 'release/styles.css' || '' }})"
-                  echo "Draft release for $VERSION created: $url"
-                  echo "Draft release for $VERSION is ready to review and publish: $url" >> "$GITHUB_STEP_SUMMARY"
+                  git fetch --quiet origin main
+                  if [ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]; then
+                    echo "::error::main moved since this run started. Nothing was published; the run of the new commit plans the release again."
+                    exit 1
+                  fi
+
+            - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+              with:
+                  node-version: 24
+
+            - run: npm ci --ignore-scripts --prefix .github/release
+
+            # The version files are written here, before the token is available: semantic-release
+            # only commits them. No repository code runs while the token is in the environment,
+            # except this configuration file (see docs/publication.md).
+            - name: Write the planned version
+              env:
+                  PLANNED: ${{ needs.plan.outputs.version }}
+              run: |
+                  npm pkg set "version=$PLANNED"
+                  npm_package_version="$PLANNED" node version-bump.mjs
+
+            - name: Download release files
+              uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+              with:
+                  name: release-files
+                  path: release
+
+            - name: Check that the files are the ones that were attested
+              env:
+                  EXPECTED: ${{ needs.build.outputs.digest }}
+              run: |
+                  actual="$(cd release && sha256sum main.js manifest.json styles.css | sha256sum | cut -d' ' -f1)"
+                  if [ -z "$EXPECTED" ] || [ "$actual" != "$EXPECTED" ]; then
+                    echo "::error::The release files differ from the ones that were built and attested. Nothing was published."
+                    exit 1
+                  fi
+
+            # main requires a pull request: the release commit is pushed with a token of
+            # someone who may bypass that rule (see docs/publication.md).
+            - name: Commit the version, tag it and create the draft release
+              env:
+                  RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+                  PLANNED: ${{ needs.plan.outputs.version }}
+              run: |
+                  if [ -z "$RELEASE_TOKEN" ]; then
+                    echo "::error::The RELEASE_TOKEN secret is missing: main cannot receive the release commit. See docs/publication.md."
+                    exit 1
+                  fi
+                  GITHUB_TOKEN="$RELEASE_TOKEN" node .github/release/node_modules/semantic-release/bin/semantic-release.js \
+                    --extends ./.github/release/release.config.cjs
+                  if ! git ls-remote --exit-code --tags origin "refs/tags/$PLANNED" > /dev/null; then
+                    echo "::error::The plan announced $PLANNED but its tag does not exist: nothing was released."
+                    exit 1
+                  fi
