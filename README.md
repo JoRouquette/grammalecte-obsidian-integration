@@ -171,6 +171,24 @@ Nothing is hard-coded. The *Bulk fixes* settings decide what is corrected:
 Rule ids look like `g3__conf_marre_mare__b2_a1_1`; the *Ignore this rule* menu
 entry fills this list for you.
 
+### Underline colours
+
+The wavy underline is drawn from an image, so its colours are CSS variables
+rather than settings: `--grammalecte-wave-grammar`, `--grammalecte-wave-spelling`
+and `--grammalecte-wave-default` (the fallback). The plugin sets one value per
+theme. To change one, add a CSS snippet (Settings → Appearance → CSS snippets)
+with the theme selector, for example:
+
+```css
+body.theme-dark {
+	--grammalecte-wave-spelling: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4' viewBox='0 0 6 4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%23ff8800'/%3E%3C/svg%3E");
+}
+```
+
+Use `body.theme-light` for the light theme. A selector such as `body.theme-dark`
+wins over the plugin's own, whatever the load order. The image is a wave drawn on
+a 6 by 4 grid; it is scaled with the font size.
+
 ## How it works
 
 - The note is read from the editor, Markdown syntax is replaced by spaces (so

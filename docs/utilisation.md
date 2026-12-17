@@ -153,6 +153,26 @@ Les identifiants de règles ressemblent à `g3__conf_marre_mare__b2_a1_1`. L'ent
 Les intitulés des réglages et des commandes restent en anglais dans l'interface d'Obsidian ;
 cette page les cite tels qu'ils s'affichent.
 
+### Couleurs des soulignements
+
+Le soulignement ondulé est dessiné à partir d'une image : ses couleurs sont donc des variables
+CSS, et non des réglages. Il y en a trois : `--grammalecte-wave-grammar` (grammaire),
+`--grammalecte-wave-spelling` (orthographe) et `--grammalecte-wave-default`, qui sert de repli.
+Le plugin en fournit une valeur pour le thème clair et une pour le thème sombre.
+
+Pour en changer une, ajoutez un extrait CSS (Paramètres → Apparence → Extraits CSS) qui reprend le
+sélecteur du thème. Par exemple, pour souligner les fautes d'orthographe en orange sur le thème sombre :
+
+```css
+body.theme-dark {
+	--grammalecte-wave-spelling: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4' viewBox='0 0 6 4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%23ff8800'/%3E%3C/svg%3E");
+}
+```
+
+Utilisez `body.theme-light` pour le thème clair. L'image est une onde tracée sur une grille de
+6 par 4 ; elle suit la taille de la police. Le sélecteur `body.theme-dark` l'emporte sur celui
+du plugin, quel que soit l'ordre de chargement.
+
 ## Problèmes courants
 
 - **Le test du serveur échoue** : vérifiez que `grammalecte-server.py` tourne, que l'adresse et le port correspondent, et que l'adresse est en `https://` si le serveur n'est pas sur cette machine.
