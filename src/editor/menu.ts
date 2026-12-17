@@ -1,65 +1,29 @@
-import { Menu, Notice, Platform } from "obsidian";
+import { Menu, Platform } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import type GrammalectePlugin from "../main";
-import { applyIssueReplacement } from "./apply";
-import { byCategories, byRule, categoryLabel, planBulkFix } from "./bulk";
-import { runBulkFix } from "./bulkRun";
-import { allIssues } from "./extension";
+import { applySuggestion, bulkActions, issueActions, suggestionsFor, type IssueAction } from "./issueActions";
 import { t } from "../i18n";
 import type { Issue } from "../types";
-import { safeDocumentationUrl } from "../url";
 
-function applySuggestion(view: EditorView, issue: Issue, replacement: string): void {
-	const result = applyIssueReplacement(view, issue, replacement);
-	if (result === "stale") {
-		new Notice(t("menu.staleSuggestion"));
-	} else if (result === "unsafe") {
-		new Notice(t("menu.unsafeSuggestion"));
-	}
+function addAction(menu: Menu, action: IssueAction): void {
+	menu.addItem((item) =>
+		item
+			.setTitle(action.label)
+			.setIcon(action.icon)
+			.onClick(() => {
+				void action.run();
+			}),
+	);
 }
 
-/** Adds the entries that fix every similar issue of the note at once. */
-function addBulkItems(menu: Menu, plugin: GrammalectePlugin, view: EditorView, issue: Issue): void {
-	if (issue.kind === "spelling") return;
-	const issues = allIssues(view);
-	const ambiguity = plugin.settings.bulkFixAmbiguity;
-	const ofRule = planBulkFix(view, issues, { match: byRule(issue.ruleId), ambiguity });
-	const { category } = issue;
-	const ofCategory = category ? planBulkFix(view, issues, { match: byCategories([category]), ambiguity }) : null;
-	const ruleCount = ofRule.fixed;
-	const categoryCount = ofCategory?.fixed ?? 0;
-	if (ruleCount < 2 && categoryCount < 2) return;
-
-	menu.addSeparator();
-	if (ruleCount > 1) {
-		menu.addItem((item) =>
-			item
-				.setTitle(t("menu.fixRule", { count: ruleCount }))
-				.setIcon("replace-all")
-				.onClick(() => runBulkFix(plugin, view, { match: byRule(issue.ruleId) })),
-		);
-	}
-	if (category && categoryCount > ruleCount && categoryCount > 1) {
-		menu.addItem((item) =>
-			item
-				.setTitle(t("menu.fixCategory", { count: categoryCount, label: categoryLabel(category) }))
-				.setIcon("replace-all")
-				.onClick(() => runBulkFix(plugin, view, { match: byCategories([category]) })),
-		);
-	}
-}
-
-/** Opens the correction menu for an issue, fetching spelling suggestions if needed. */
+/** Opens the native correction menu for an issue, fetching spelling suggestions if needed. */
 export async function showIssueMenu(
 	plugin: GrammalectePlugin,
 	view: EditorView,
 	issue: Issue,
 	event: MouseEvent,
 ): Promise<void> {
-	let suggestions = issue.suggestions;
-	if (issue.kind === "spelling" && suggestions.length === 0) {
-		suggestions = await plugin.checker.suggest(issue.word.normalize("NFC"));
-	}
+	const suggestions = await suggestionsFor(plugin, issue);
 
 	const menu = new Menu();
 	menu.addItem((item) => item.setTitle(issue.message).setIcon("spell-check").setDisabled(true));
@@ -74,39 +38,14 @@ export async function showIssueMenu(
 		menu.addItem((item) => item.setTitle(t("menu.noSuggestion")).setDisabled(true));
 	}
 
-	addBulkItems(menu, plugin, view, issue);
+	const bulk = bulkActions(plugin, view, issue);
+	if (bulk.length > 0) {
+		menu.addSeparator();
+		for (const action of bulk) addAction(menu, action);
+	}
 
 	menu.addSeparator();
-	if (issue.kind === "spelling") {
-		menu.addItem((item) =>
-			item
-				.setTitle(t("menu.addToDictionary"))
-				.setIcon("book-plus")
-				.onClick(async () => {
-					await plugin.addIgnoredWord(issue.word.normalize("NFC"));
-					new Notice(t("menu.wordAdded", { word: issue.word }));
-				}),
-		);
-	} else {
-		menu.addItem((item) =>
-			item
-				.setTitle(t("menu.ignoreRule"))
-				.setIcon("ban")
-				.onClick(async () => {
-					await plugin.addIgnoredRule(issue.ruleId);
-					new Notice(t("menu.ruleIgnored", { rule: issue.ruleId }));
-				}),
-		);
-	}
-	const url = safeDocumentationUrl(issue.url);
-	if (url) {
-		menu.addItem((item) =>
-			item
-				.setTitle(t("menu.learnMore"))
-				.setIcon("external-link")
-				.onClick(() => window.open(url, "_blank", "noopener,noreferrer")),
-		);
-	}
+	for (const action of issueActions(plugin, issue)) addAction(menu, action);
 
 	if (Platform.isMobile) {
 		menu.showAtPosition({ x: event.clientX, y: event.clientY });

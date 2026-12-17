@@ -82,11 +82,12 @@ pas une frontière de sécurité.
 
 ## Utiliser le plugin
 
-- Les soulignements apparaissent quand vous arrêtez de taper si **Check as you type** est activé (désactivé par défaut) ; sinon, lancez **Check the current note**. Un clic ouvre le menu de correction :
+- Les soulignements apparaissent quand vous arrêtez de taper si **Check as you type** est activé (désactivé par défaut) ; sinon, lancez **Check the current note**. Un clic ouvre la carte de correction (ou le menu natif d'Obsidian, selon le réglage **Correction display**) :
   - une suggestion l'applique immédiatement, sauf si elle est anormalement longue ou contient un saut de ligne ou un caractère de contrôle : une notice l'indique et la note reste intacte ;
   - **Ignore this rule** fait taire cette règle Grammalecte partout ;
   - **Add to personal dictionary** fait taire ce mot partout ;
   - **Learn more** ouvre la page d'explication de Grammalecte, quand la règle en a une.
+  - Au clavier, sur la carte : les chiffres 1 à 9 appliquent la suggestion correspondante, une lettre lance l'action qui la porte (`R` corriger la règle, `T` corriger le type, `D` dictionnaire, `I` ignorer la règle, `L` en savoir plus), les flèches déplacent la sélection, Entrée valide et Échap ferme. Le réglage **Keyboard shortcuts** les désactive.
 - Quand la note contient plusieurs fautes de la même règle ou du même type, le menu propose aussi **Fix the N occurrences of this rule** et **Fix all N issues of type …** (voir [Corriger plusieurs fautes d'un coup](#corriger-plusieurs-fautes-dun-coup)).
 - L'icône du ruban (✓) vérifie la note courante à la demande.
 - La barre d'état indique le nombre de fautes de la note, `no issue`, ou `error`. Survolez-la pour connaître la raison.
@@ -145,6 +146,8 @@ Rien n'est figé dans le code, les réglages de la section *Bulk fixes* déciden
 | **Maximum note length** | Nombre de caractères vérifiés en une passe (60 000 par défaut) ; au-delà, la note est vérifiée jusqu'à cette limite et la barre d'état affiche `partial` |
 | **Personal dictionary** | Mots jamais signalés comme mal orthographiés, un par ligne |
 | **Ignored rules** | Identifiants de règles Grammalecte jamais signalées, un par ligne |
+| **Correction display** | Ce qui s'ouvre au clic sur une faute : la carte de correction (par défaut) ou le menu natif d'Obsidian |
+| **Keyboard shortcuts** | Sur la carte, les chiffres 1 à 9 appliquent une suggestion et une lettre lance une action (affichée à côté de chaque entrée) ; flèches, Entrée et Échap pour naviguer. Activé par défaut |
 | **Several suggestions** | Ce que fait une correction groupée d'une faute qui a plusieurs suggestions : la laisser, ou prendre la première |
 | **Fix: …** | Un interrupteur par famille de règles corrigée par les commandes *Fix typography* |
 

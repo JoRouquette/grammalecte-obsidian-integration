@@ -2,7 +2,7 @@ import { Decoration, EditorView, ViewPlugin, type DecorationSet, type PluginValu
 import { StateEffect, StateField, type Extension } from "@codemirror/state";
 import type GrammalectePlugin from "../main";
 import type { Issue } from "../types";
-import { showIssueMenu } from "./menu";
+import { openIssueUi } from "./issueUi";
 
 export const setIssuesEffect = StateEffect.define<Issue[]>();
 export const clearIssuesEffect = StateEffect.define<null>();
@@ -118,7 +118,7 @@ function clickHandler(plugin: GrammalectePlugin): Extension {
 			const issue = issueAt(view, pos) ?? issueAt(view, pos + 1);
 			if (!issue) return false;
 			event.preventDefault();
-			void showIssueMenu(plugin, view, issue, event);
+			void openIssueUi(plugin, view, issue, event);
 			return true;
 		},
 	});

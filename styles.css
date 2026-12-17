@@ -38,3 +38,152 @@
 .grammalecte-status {
 	cursor: default;
 }
+
+/* Correction card: opens at the clicked issue, built from the theme's own variables. */
+.grammalecte-card {
+	position: fixed;
+	z-index: var(--layer-popover);
+	box-sizing: border-box;
+	width: max-content;
+	min-width: 220px;
+	max-width: min(420px, calc(100vw - 16px));
+	max-height: min(70vh, 480px);
+	overflow-y: auto;
+	padding: var(--size-4-2);
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	box-shadow: var(--shadow-s);
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+}
+
+.grammalecte-card:focus {
+	outline: none;
+}
+
+.grammalecte-card.is-mobile {
+	left: 0;
+	right: 0;
+	bottom: 0;
+	width: auto;
+	max-width: none;
+	max-height: 60vh;
+	border-radius: var(--radius-l) var(--radius-l) 0 0;
+	padding-bottom: calc(var(--size-4-2) + env(safe-area-inset-bottom));
+}
+
+.grammalecte-card.is-mobile .grammalecte-card-button {
+	min-height: 44px;
+}
+
+.grammalecte-card-header {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	margin-bottom: var(--size-4-1);
+}
+
+.grammalecte-card-badge {
+	padding: 1px var(--size-4-2);
+	border-radius: var(--radius-s);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+	background: var(--background-modifier-hover);
+}
+
+.grammalecte-card-badge.is-grammar {
+	color: var(--color-blue);
+}
+
+.grammalecte-card-badge.is-spelling {
+	color: var(--color-red);
+}
+
+.grammalecte-card-category {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.grammalecte-card-message {
+	overflow-wrap: anywhere;
+	margin-bottom: var(--size-4-2);
+	line-height: var(--line-height-tight);
+}
+
+.grammalecte-card-suggestions,
+.grammalecte-card-actions {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.grammalecte-card-actions {
+	margin-top: var(--size-4-2);
+	padding-top: var(--size-4-2);
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.grammalecte-card-empty {
+	color: var(--text-muted);
+	padding: var(--size-4-1) var(--size-4-2);
+}
+
+.grammalecte-card-button {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	width: 100%;
+	height: auto;
+	padding: var(--size-4-1) var(--size-4-2);
+	border: none;
+	border-radius: var(--radius-s);
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.grammalecte-card-button:hover,
+.grammalecte-card-button:focus-visible {
+	background: var(--background-modifier-hover);
+}
+
+.grammalecte-card-button.is-suggestion .grammalecte-card-label {
+	font-weight: var(--font-semibold);
+}
+
+.grammalecte-card-button.is-action {
+	color: var(--text-muted);
+}
+
+.grammalecte-card-icon {
+	display: inline-flex;
+	flex: none;
+}
+
+.grammalecte-card-icon .svg-icon {
+	width: var(--icon-s);
+	height: var(--icon-s);
+}
+
+.grammalecte-card-label {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.grammalecte-card-key {
+	flex: none;
+	min-width: 1.4em;
+	padding: 0 var(--size-4-1);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+	text-align: center;
+}
