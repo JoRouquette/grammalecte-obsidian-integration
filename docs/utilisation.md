@@ -135,6 +135,7 @@ Rien n'est figé dans le code, les réglages de la section *Bulk fixes* déciden
 
 | Réglage | Signification |
 | --- | --- |
+| **Interface language** | Langue des menus, messages et réglages du plugin : celle d'Obsidian (par défaut), l'anglais ou le français. Le nom des commandes ne change qu'après un redémarrage d'Obsidian |
 | **Grammar checker** | Le moteur à utiliser, avec son adresse ou l'installation du moteur intégré |
 | **Check as you type** | Revérifier peu après l'arrêt de la frappe |
 | **Typing delay** | Délai d'attente, de 300 à 5000 ms (1200 par défaut) |
@@ -150,8 +151,8 @@ Rien n'est figé dans le code, les réglages de la section *Bulk fixes* déciden
 Les identifiants de règles ressemblent à `g3__conf_marre_mare__b2_a1_1`. L'entrée de menu
 *Ignore this rule* remplit cette liste pour vous.
 
-Les intitulés des réglages et des commandes restent en anglais dans l'interface d'Obsidian ;
-cette page les cite tels qu'ils s'affichent.
+L'interface du plugin existe en anglais et en français. Cette page cite les intitulés en
+anglais, qui sont ceux de l'interface quand le réglage *Interface language* est sur l'anglais.
 
 ### Couleurs des soulignements
 

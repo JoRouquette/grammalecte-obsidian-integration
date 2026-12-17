@@ -1,4 +1,5 @@
 import { Notice } from "obsidian";
+import { t } from "./i18n";
 import type { EditorView } from "@codemirror/view";
 import { clearIssuesEffect, setIssuesEffect } from "./editor/extension";
 import { maskMarkdown } from "./markdown";
@@ -70,7 +71,7 @@ export class Checker {
 	}
 
 	getProvider(): Provider {
-		if (this.disposed) throw new Error("The Grammalecte checker was unloaded.");
+		if (this.disposed) throw new Error(t("errors.checkerUnloaded"));
 		this.provider ??= createProvider(this.plugin, this.plugin.settings);
 		return this.provider;
 	}

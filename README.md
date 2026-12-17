@@ -156,6 +156,7 @@ Nothing is hard-coded. The *Bulk fixes* settings decide what is corrected:
 
 | Setting | Meaning |
 | --- | --- |
+| **Interface language** | Language of the plugin's menus, messages and settings: follow Obsidian (default), English or French. Command names change after Obsidian restarts |
 | **Grammar checker** | Which backend to use, and its URL or engine install |
 | **Check as you type** | Re-check shortly after you stop typing |
 | **Typing delay** | How long to wait, 300–5000 ms (default 1200) |

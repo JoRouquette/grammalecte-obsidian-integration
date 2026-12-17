@@ -13,6 +13,7 @@ Correction grammaticale et orthographique du français dans Obsidian, avec
 - Vérification à la demande, ou pendant la frappe (avec délai) si vous l'activez.
 - Correction groupée : toutes les apostrophes typographiques ou toutes les espaces insécables d'une note d'un seul geste, annulable d'un seul Ctrl+Z.
 - Trois moteurs interchangeables, dont un qui fonctionne hors ligne et sur mobile.
+- Interface en français ou en anglais, au choix (réglage *Interface language*, qui suit Obsidian par défaut).
 - Le Markdown est pris en compte : code, maths, cibles de liens et frontmatter ne sont pas vérifiés.
 
 ## Installation

@@ -1,4 +1,5 @@
 import { App, Modal, Setting } from "obsidian";
+import { t } from "../i18n";
 
 /** Lists what a bulk fix is about to change and waits for the user to agree. */
 export class ConfirmBulkFixModal extends Modal {
@@ -19,14 +20,14 @@ export class ConfirmBulkFixModal extends Modal {
 		new Setting(contentEl)
 			.addButton((button) =>
 				button
-					.setButtonText("Apply")
+					.setButtonText(t("modal.apply"))
 					.setCta()
 					.onClick(() => {
 						this.close();
 						this.onConfirm();
 					}),
 			)
-			.addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()));
+			.addButton((button) => button.setButtonText(t("modal.cancel")).onClick(() => this.close()));
 	}
 
 	onClose(): void {

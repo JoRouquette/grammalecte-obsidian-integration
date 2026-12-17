@@ -1,6 +1,7 @@
 import { requestUrl, type DataAdapter, type Plugin } from "obsidian";
 import { unzipSync } from "fflate";
 import { ADDON_API_URL, ENGINE_DATA, ENGINE_DIR, ENGINE_FILES } from "./files";
+import { t } from "../i18n";
 
 export type ProgressReporter = (message: string) => void;
 
@@ -43,11 +44,16 @@ function serialized<T>(task: () => Promise<T>): Promise<T> {
 	return run;
 }
 
-const NOT_INSTALLED_MESSAGE = "The Grammalecte engine is not installed. Install it from the plugin settings.";
+/** Raised when no engine is installed, so callers can tell it from a damaged install without comparing text. */
+class EngineNotInstalledError extends Error {
+	constructor() {
+		super(t("errors.engineNotInstalled"));
+	}
+}
 
 function pluginDir(plugin: Plugin): string {
 	const dir = plugin.manifest.dir;
-	if (!dir) throw new Error("Cannot locate the plugin folder.");
+	if (!dir) throw new Error(t("errors.pluginFolder"));
 	return dir;
 }
 
@@ -99,12 +105,12 @@ export function readVerifiedEngine(plugin: Plugin): Promise<Record<string, Uint8
 		await recoverInterruptedSwap(plugin);
 		const adapter = plugin.app.vault.adapter;
 		const manifestPath = enginePath(plugin, MANIFEST_FILE);
-		if (!(await adapter.exists(manifestPath))) throw new Error(NOT_INSTALLED_MESSAGE);
+		if (!(await adapter.exists(manifestPath))) throw new EngineNotInstalledError();
 		const manifest = parseManifest(await adapter.read(manifestPath));
 		const files: Record<string, Uint8Array> = {};
 		for (const file of ENGINE_FILES) {
 			const path = enginePath(plugin, file);
-			if (!(await adapter.exists(path))) throw new Error(NOT_INSTALLED_MESSAGE);
+			if (!(await adapter.exists(path))) throw new EngineNotInstalledError();
 			const content = new Uint8Array(await adapter.readBinary(path));
 			if ((await sha256Hex(content)) !== manifest.files[file]) {
 				throw new Error(
@@ -131,8 +137,8 @@ export async function engineStatus(plugin: Plugin): Promise<{ installed: boolean
 		await readVerifiedEngine(plugin);
 		return { installed: true };
 	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		return message === NOT_INSTALLED_MESSAGE ? { installed: false } : { installed: false, problem: message };
+		if (error instanceof EngineNotInstalledError) return { installed: false };
+		return { installed: false, problem: error instanceof Error ? error.message : String(error) };
 	}
 }
 
@@ -246,7 +252,7 @@ export function verifyEngineFiles(files: Record<string, Uint8Array>): void {
 
 async function withExclusiveOperation<T>(task: () => Promise<T>): Promise<T> {
 	if (operationInProgress) {
-		throw new Error("Another engine install or removal is already running.");
+		throw new Error(t("errors.installRunning"));
 	}
 	operationInProgress = true;
 	try {
@@ -266,26 +272,26 @@ export function installEngine(plugin: Plugin, report: ProgressReporter = () => {
 }
 
 async function doInstall(plugin: Plugin, report: ProgressReporter): Promise<void> {
-	report("Looking up the latest Grammalecte release…");
+	report(t("engine.lookingUp"));
 	const info = parseAddonInfo((await requestUrl({ url: ADDON_API_URL })).json);
-	report("Downloading the engine (~7 MB)…");
+	report(t("engine.downloading"));
 	const response = await requestUrl({ url: info.url });
 	const archive = new Uint8Array(response.arrayBuffer);
 	if (archive.byteLength > MAX_ARCHIVE_BYTES) {
 		throw new Error("The downloaded archive is larger than expected; refusing to install.");
 	}
 
-	report("Verifying…");
+	report(t("engine.verifying"));
 	const archiveSha256 = await sha256Hex(archive);
 	if (archiveSha256 !== info.sha256) {
-		throw new Error("The downloaded archive does not match the published checksum; refusing to install.");
+		throw new Error(t("errors.checksumMismatch"));
 	}
 	const files = extractEngineFiles(archive);
 	verifyEngineFiles(files);
 
 	// Only the phase that touches the engine folder waits in line: a slow download never holds up a load.
 	await serialized(() => writeEngine(plugin, files, info.version, archiveSha256, report));
-	report("Engine installed.");
+	report(t("engine.installed"));
 }
 
 async function writeEngine(

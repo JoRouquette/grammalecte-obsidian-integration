@@ -6,6 +6,7 @@ const requestUrl = vi.hoisted(() => vi.fn());
 vi.mock("obsidian", () => ({ requestUrl }));
 
 import { ENGINE_DATA, ENGINE_FILES } from "../src/engine/files";
+import { setLocale } from "../src/i18n";
 import {
 	MANIFEST_FILE,
 	readVerifiedEngine,
@@ -203,6 +204,15 @@ describe("installEngine", () => {
 		seedOldInstall(adapter);
 		adapter.files.delete(`${PLUGIN_DIR}/engine/${MANIFEST_FILE}`);
 		expect(await isEngineInstalled(makePlugin(adapter))).toBe(false);
+	});
+
+	it("reports an absent engine the same way whatever the interface language", async () => {
+		setLocale("fr");
+		try {
+			expect(await engineStatus(makePlugin(adapter))).toEqual({ installed: false });
+		} finally {
+			setLocale("en");
+		}
 	});
 
 	it("tells an absent engine from a damaged one", async () => {
