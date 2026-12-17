@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.0.1...1.1.0) (2026-12-17)
+
+### Features
+
+* fix every issue of the same type at once ([fdf876e](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/fdf876ed377aebc875874d6c2fcfe5f53c6f915a))
+
 ## [1.0.1](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.0.0...1.0.1) (2026-12-16)
 
 ### Bug Fixes
