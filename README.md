@@ -115,8 +115,9 @@ trade.
   entry to select the faulty text in the note, or apply the first suggestion of a grammar issue with the button on the entry (for a spelling issue, click
   the word in the note to get its suggestions).
   The list follows the note you are editing and refreshes after each check.
-- The status bar shows the issue count for the current note, `no issue`, or
-  `error` — hover it for the reason.
+- The status bar shows the issue count for the current note, split by kind
+  (grammar, spelling), `no issue`, or `error` — hover it for the reason, click it to open the
+  issues panel. The *Status bar* setting chooses the split, the total only, or hides it.
 
 ### Commands
 
@@ -178,17 +179,21 @@ Nothing is hard-coded. The *Bulk fixes* settings decide what is corrected:
 | **Ignored rules** | Grammalecte rule ids never reported, one per line |
 | **Correction display** | What opens when you click an issue: the correction card (default) or Obsidian's native menu |
 | **Keyboard shortcuts** | On the card, digits 1–9 apply a suggestion and a letter runs an action (shown next to each entry); arrows move, Enter confirms, Escape closes. On by default |
+| **Status bar** | What the status bar item shows: the count by kind (default), the total only, or nothing. Desktop only |
+| **Grammar underline**, **Spelling underline** | Shape of the underline for each kind: wavy, dotted or solid. A new install underlines grammar dotted and spelling wavy; an install that had already saved settings keeps wavy |
 | **Several suggestions** | What a bulk fix does with an issue that has more than one suggestion: leave it alone, or take the first |
 | **Fix: …** | One switch per rule family corrected by the *Fix typography* commands |
 
 Rule ids look like `g3__conf_marre_mare__b2_a1_1`; the *Ignore this rule* menu
 entry fills this list for you.
 
-### Underline colours
+### Underline shape and colours
 
-The wavy underline is drawn from an image, so its colours are CSS variables
+The shape of each kind is a setting (*Appearance*: wavy, dotted or solid; grammar is dotted and
+spelling wavy by default). The colours are drawn from an image, so they are CSS variables
 rather than settings: `--grammalecte-wave-grammar`, `--grammalecte-wave-spelling`
-and `--grammalecte-wave-default` (the fallback). The plugin sets one value per
+and `--grammalecte-wave-default` (the fallback) for the wavy shape, and `--grammalecte-dots-*` and
+`--grammalecte-line-*` (grammar or spelling, on a 4 by 4 grid) for the dotted and solid ones. The plugin sets one value per
 theme. To change one, add a CSS snippet (Settings → Appearance → CSS snippets)
 with the theme selector, for example:
 

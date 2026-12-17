@@ -1,4 +1,4 @@
-import { MarkdownView, Notice, Plugin } from "obsidian";
+import { MarkdownView, Notice, Plugin, setIcon } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import { Checker } from "./checker";
 import { checkAndFix, type BulkScope } from "./editor/bulkCommands";
@@ -7,7 +7,14 @@ import { createCheckerExtension } from "./editor/extension";
 import { ErrorsView, VIEW_TYPE_ERRORS } from "./panel/view";
 import { debounce } from "./debounce";
 import { resolveLocale, setLocale, t } from "./i18n";
-import { createDefaultSettings, sanitizeSettings, type GrammalecteSettings } from "./settings";
+import {
+	UNDERLINE_STYLES,
+	createDefaultSettings,
+	sanitizeSettings,
+	upgradeStoredSettings,
+	type GrammalecteSettings,
+} from "./settings";
+import { statusLabel, statusText, type StatusLabels, type StatusState, type IssueBreakdown } from "./status";
 import { GrammalecteSettingTab } from "./ui/settingsTab";
 
 /** Settings can change on every keystroke; open notes are re-checked once things settle. */
@@ -21,7 +28,9 @@ export default class GrammalectePlugin extends Plugin {
 	private readonly issueListeners = new Set<(view: EditorView | null) => void>();
 	private readonly viewPaths = new WeakMap<EditorView, string>();
 	private lastMarkdownView: MarkdownView | null = null;
-	private status: { count: number | null; truncated: boolean; error?: string; checking: boolean } = {
+	/** Pages that carry the underline classes, so the cleanup also reaches a window that lost its notes. */
+	private markedBodies = new Set<HTMLElement>();
+	private status: StatusState = {
 		count: null,
 		truncated: false,
 		checking: false,
@@ -34,6 +43,17 @@ export default class GrammalectePlugin extends Plugin {
 		this.registerEditorExtension(createCheckerExtension(this));
 		this.statusBar = this.addStatusBarItem();
 		this.statusBar.addClass("grammalecte-status");
+		// A click on the item opens the issues panel.
+		this.statusBar.addClass("mod-clickable");
+		this.statusBar.setAttr("role", "button");
+		this.statusBar.setAttr("tabindex", "0");
+		this.registerDomEvent(this.statusBar, "click", () => void this.openPanel());
+		this.registerDomEvent(this.statusBar, "keydown", (event) => {
+			if (event.key !== "Enter" && event.key !== " ") return;
+			event.preventDefault();
+			void this.openPanel();
+		});
+		this.applyAppearance();
 		this.setStatus(null);
 
 		this.registerView(VIEW_TYPE_ERRORS, (leaf) => new ErrorsView(leaf, this));
@@ -44,6 +64,13 @@ export default class GrammalectePlugin extends Plugin {
 				this.lastMarkdownView = leaf.view;
 				this.notifyIssuesChanged(null);
 			}),
+		);
+		// A window opened later (a note dragged out of the main window) needs the underline shape too.
+		this.registerEvent(
+			this.app.workspace.on("window-open", (_workspaceWindow, win) => this.markAppearance(win.document.body)),
+		);
+		this.registerEvent(
+			this.app.workspace.on("window-close", (_workspaceWindow, win) => this.markedBodies.delete(win.document.body)),
 		);
 		// Opening another file in the same pane replaces the note without changing the active pane.
 		this.registerEvent(
@@ -93,13 +120,14 @@ export default class GrammalectePlugin extends Plugin {
 	}
 
 	onunload(): void {
+		this.clearAppearance();
 		this.refreshEditors.cancel();
 		closeIssueCard();
 		this.checker.unload();
 	}
 
 	async loadSettings(): Promise<void> {
-		this.settings = sanitizeSettings(await this.loadData());
+		this.settings = sanitizeSettings(upgradeStoredSettings(await this.loadData()));
 	}
 
 	/**
@@ -111,6 +139,16 @@ export default class GrammalectePlugin extends Plugin {
 		await this.saveData(this.settings);
 		if (rebuildProvider) this.checker.reload();
 		this.refreshEditors.call();
+	}
+
+	/**
+	 * Saves a display-only setting (status bar, underline shape): nothing is checked again,
+	 * so the underlines and the count on screen stay as they are.
+	 */
+	async saveAppearance(): Promise<void> {
+		await this.saveData(this.settings);
+		this.applyAppearance();
+		this.renderStatus();
 	}
 
 	private refreshOpenEditors(): void {
@@ -252,31 +290,80 @@ export default class GrammalectePlugin extends Plugin {
 	}
 
 	/** Updates the status bar: issue count, error message, or idle. */
-	setStatus(count: number | null, truncated = false, error?: string, checking = false): void {
-		this.status = { count, truncated, error, checking };
+	setStatus(
+		count: number | null,
+		truncated = false,
+		error?: string,
+		checking = false,
+		breakdown?: IssueBreakdown,
+	): void {
+		this.status = { count, truncated, error, checking, breakdown };
 		this.renderStatus();
 	}
 
-	/** Draws the last status again, e.g. after the interface language changed. */
+	private statusLabels(): StatusLabels {
+		return {
+			checking: t("status.checking"),
+			error: t("status.error"),
+			noIssue: t("status.noIssue"),
+			partial: t("status.partial"),
+			grammar: t("status.grammar"),
+			spelling: t("status.spelling"),
+			open: t("status.open"),
+			prefix: t("status.prefix"),
+		};
+	}
+
+	/** Draws the last status again, e.g. after the interface language or the display setting changed. */
 	renderStatus(): void {
-		if (!this.statusBar) return;
-		const { count, truncated, error, checking } = this.status;
-		if (checking) {
-			this.statusBar.setText(`Grammalecte: ${t("status.checking")}`);
-			return;
+		const bar = this.statusBar;
+		if (!bar) return;
+		const hidden = this.settings.statusBarMode === "hidden";
+		bar.toggleClass("grammalecte-hidden", hidden);
+		if (hidden) return;
+		bar.empty();
+		const labels = this.statusLabels();
+		const icon = bar.createSpan({ cls: "grammalecte-status-icon" });
+		icon.setAttr("aria-hidden", "true");
+		setIcon(icon, "spell-check");
+		bar.createSpan({ text: statusText(this.status, this.settings.statusBarMode, labels) });
+		// The accessible name keeps the visible text, so a screen reader or a voice command still finds it.
+		bar.setAttr("aria-label", statusLabel(this.status, this.settings.statusBarMode, labels));
+	}
+
+	/** The pages of the main window and of every detached window that shows a note. */
+	private appearanceBodies(): HTMLElement[] {
+		const bodies = new Set<HTMLElement>([document.body, ...this.markedBodies]);
+		this.app.workspace.iterateAllLeaves((leaf) => {
+			bodies.add(leaf.view.containerEl.ownerDocument.body);
+		});
+		return [...bodies];
+	}
+
+	/** Puts the chosen underline shape of each kind on one page, and remembers it for the cleanup. */
+	private markAppearance(body: HTMLElement): void {
+		this.markedBodies.add(body);
+		for (const style of UNDERLINE_STYLES) {
+			body.classList.remove(`grammalecte-grammar-${style}`, `grammalecte-spelling-${style}`);
 		}
-		if (error) {
-			this.statusBar.setText(`Grammalecte: ${t("status.error")}`);
-			this.statusBar.setAttr("aria-label", error);
-			return;
+		body.classList.add(
+			`grammalecte-grammar-${this.settings.grammarUnderline}`,
+			`grammalecte-spelling-${this.settings.spellingUnderline}`,
+		);
+	}
+
+	/** Puts the chosen underline shapes on every window, for the stylesheet to read. */
+	applyAppearance(): void {
+		for (const body of this.appearanceBodies()) this.markAppearance(body);
+	}
+
+	private clearAppearance(): void {
+		for (const body of this.appearanceBodies()) {
+			for (const style of UNDERLINE_STYLES) {
+				body.classList.remove(`grammalecte-grammar-${style}`, `grammalecte-spelling-${style}`);
+			}
 		}
-		this.statusBar.removeAttribute("aria-label");
-		if (count === null) {
-			this.statusBar.setText("Grammalecte");
-			return;
-		}
-		const suffix = truncated ? ` (${t("status.partial")})` : "";
-		this.statusBar.setText(count === 0 ? `Grammalecte: ${t("status.noIssue")}${suffix}` : `Grammalecte: ${count}${suffix}`);
+		this.markedBodies.clear();
 	}
 }
 

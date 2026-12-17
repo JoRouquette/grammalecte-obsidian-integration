@@ -16,6 +16,16 @@ export type IssueUi = "card" | "menu";
 
 export const ISSUE_UIS: readonly IssueUi[] = ["card", "menu"];
 
+/** What the status bar item shows: the count split by kind, the total only, or nothing. */
+export type StatusBarMode = "breakdown" | "total" | "hidden";
+
+export const STATUS_BAR_MODES: readonly StatusBarMode[] = ["breakdown", "total", "hidden"];
+
+/** How the underline of an issue is drawn. */
+export type UnderlineStyle = "wavy" | "dotted" | "solid";
+
+export const UNDERLINE_STYLES: readonly UnderlineStyle[] = ["wavy", "dotted", "solid"];
+
 export interface GrammalecteSettings {
 	/** Interface language: "system" follows Obsidian. */
 	language: LanguageSetting;
@@ -46,6 +56,9 @@ export interface GrammalecteSettings {
 	issueUi: IssueUi;
 	/** Digits and letters trigger the suggestions and actions of the correction card. */
 	cardShortcuts: boolean;
+	statusBarMode: StatusBarMode;
+	grammarUnderline: UnderlineStyle;
+	spellingUnderline: UnderlineStyle;
 }
 
 export const DEFAULT_SETTINGS: GrammalecteSettings = {
@@ -70,6 +83,10 @@ export const DEFAULT_SETTINGS: GrammalecteSettings = {
 	bulkFixAmbiguity: "skip",
 	issueUi: "card",
 	cardShortcuts: true,
+	statusBarMode: "breakdown",
+	// Different shapes, as well as different colours, so the two kinds stay apart for everyone.
+	grammarUnderline: "dotted",
+	spellingUnderline: "wavy",
 };
 
 export function serverUrl(settings: GrammalecteSettings): string {
@@ -95,6 +112,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Settings saved before the underline shapes existed keep the wavy grammar underline they had,
+ * so an update does not change how an install that had saved settings looks (nor make a colour
+ * override of the wavy shape stop working). A fresh install, or one that never saved anything,
+ * gets the dotted default.
+ */
+export function upgradeStoredSettings(raw: unknown): unknown {
+	if (!isRecord(raw) || Object.keys(raw).length === 0) return raw;
+	if (Object.prototype.hasOwnProperty.call(raw, "grammarUnderline")) return raw;
+	return { ...raw, grammarUnderline: "wavy" };
+}
+
+/**
  * Builds usable settings from whatever `data.json` holds. Each known key is
  * checked against the type of its default (and its bounds); anything invalid
  * falls back to the default, and unknown keys are dropped.
@@ -112,6 +141,10 @@ export function sanitizeSettings(raw: unknown): GrammalecteSettings {
 			if (LANGUAGE_SETTINGS.includes(value as LanguageSetting)) settings[key] = value;
 		} else if (key === "issueUi") {
 			if (ISSUE_UIS.includes(value as IssueUi)) settings[key] = value;
+		} else if (key === "statusBarMode") {
+			if (STATUS_BAR_MODES.includes(value as StatusBarMode)) settings[key] = value;
+		} else if (key === "grammarUnderline" || key === "spellingUnderline") {
+			if (UNDERLINE_STYLES.includes(value as UnderlineStyle)) settings[key] = value;
 		} else if (key === "bulkFixAmbiguity") {
 			if (AMBIGUITY_POLICIES.includes(value as AmbiguityPolicy)) settings[key] = value;
 		} else if (typeof fallback === "boolean") {

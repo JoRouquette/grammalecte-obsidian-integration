@@ -91,7 +91,7 @@ pas une frontière de sécurité.
 - Quand la note contient plusieurs fautes de la même règle ou du même type, le menu propose aussi **Fix the N occurrences of this rule** et **Fix all N issues of type …** (voir [Corriger plusieurs fautes d'un coup](#corriger-plusieurs-fautes-dun-coup)).
 - L'icône du ruban (✓) vérifie la note courante à la demande.
 - Le **panneau des erreurs** (commande *Show the issues panel*) liste dans la barre latérale droite toutes les fautes de la note courante, dans l'ordre du document, avec leur ligne et le texte qui les entoure. On filtre par grammaire ou orthographe, un clic sur une entrée sélectionne le texte fautif dans la note, et le bouton d'une faute de grammaire applique sa première suggestion (pour une faute d'orthographe, cliquez le mot dans la note pour obtenir ses suggestions). La liste suit la note en cours d'édition et se met à jour après chaque vérification.
-- La barre d'état indique le nombre de fautes de la note, `no issue`, ou `error`. Survolez-la pour connaître la raison.
+- La barre d'état indique le nombre de fautes de la note par type (grammaire, orthographe), `no issue`, ou `error`. Survolez-la pour connaître la raison, cliquez dessus pour ouvrir le panneau des erreurs. Le réglage **Status bar** choisit le détail par type, le total seul, ou la masque.
 - Si la note change pendant qu'une vérification est en cours, le résultat est abandonné plutôt qu'appliqué à des positions périmées.
 
 ### Ce qui est ignoré dans une note
@@ -159,11 +159,13 @@ Les identifiants de règles ressemblent à `g3__conf_marre_mare__b2_a1_1`. L'ent
 L'interface du plugin existe en anglais et en français. Cette page cite les intitulés en
 anglais, qui sont ceux de l'interface quand le réglage *Interface language* est sur l'anglais.
 
-### Couleurs des soulignements
+### Forme et couleurs des soulignements
 
-Le soulignement ondulé est dessiné à partir d'une image : ses couleurs sont donc des variables
-CSS, et non des réglages. Il y en a trois : `--grammalecte-wave-grammar` (grammaire),
+La forme de chaque type se règle dans **Appearance** : ondulé, pointillé ou continu (une nouvelle installation souligne la grammaire en pointillé et l'orthographe en ondulé ; une installation qui avait déjà enregistré des réglages garde l'ondulé). Le soulignement est dessiné à partir d'une image : ses couleurs sont donc des variables
+CSS, et non des réglages. Pour la forme ondulée : `--grammalecte-wave-grammar` (grammaire),
 `--grammalecte-wave-spelling` (orthographe) et `--grammalecte-wave-default`, qui sert de repli.
+Les formes pointillée et continue ont les leurs : `--grammalecte-dots-grammar`, `--grammalecte-dots-spelling`,
+`--grammalecte-line-grammar` et `--grammalecte-line-spelling` (image de 4 par 4 pixels).
 Le plugin en fournit une valeur pour le thème clair et une pour le thème sombre.
 
 Pour en changer une, ajoutez un extrait CSS (Paramètres → Apparence → Extraits CSS) qui reprend le

@@ -63,6 +63,10 @@ export const en = {
 		error: "error",
 		noIssue: "no issue",
 		partial: "partial",
+		prefix: "Grammalecte:",
+		grammar: "grammar",
+		spelling: "spelling",
+		open: "Open the issues panel",
 	},
 	menu: {
 		staleSuggestion: "The text changed since it was checked, so the suggestion was not applied.",
@@ -216,6 +220,20 @@ export const en = {
 			shortcutsDesc:
 				"On the card, the digits 1 to 9 apply a suggestion and a letter runs an action. The arrows move, Enter confirms and Escape closes.",
 		},
+		appearance: {
+			heading: "Appearance",
+			statusBar: "Status bar",
+			statusBarDesc: "What the status bar item shows. A click on it opens the issues panel. Desktop only: mobile has no status bar.",
+			breakdown: "Count by kind",
+			total: "Total only",
+			hidden: "Hidden",
+			grammarUnderline: "Grammar underline",
+			spellingUnderline: "Spelling underline",
+			underlineDesc: "The shape of the underline. Colours are set with a CSS snippet (see the documentation).",
+			wavy: "Wavy",
+			dotted: "Dotted",
+			solid: "Solid",
+		},
 		exceptions: {
 			heading: "Exceptions",
 			dictionary: "Personal dictionary",
@@ -291,6 +309,10 @@ export const fr: Translations = {
 		error: "erreur",
 		noIssue: "aucune erreur",
 		partial: "partiel",
+		prefix: `Grammalecte${NB}:`,
+		grammar: "grammaire",
+		spelling: "orthographe",
+		open: "Ouvrir le panneau des erreurs",
 	},
 	menu: {
 		staleSuggestion: "Le texte a changé depuis la vérification : la suggestion n’a pas été appliquée.",
@@ -446,6 +468,20 @@ export const fr: Translations = {
 			shortcuts: "Raccourcis clavier",
 			shortcutsDesc:
 				"Sur la carte, les chiffres 1 à 9 appliquent une suggestion et une lettre lance une action. Les flèches déplacent, Entrée valide et Échap ferme.",
+		},
+		appearance: {
+			heading: "Apparence",
+			statusBar: "Barre d’état",
+			statusBarDesc: "Ce que montre l’élément de la barre d’état. Un clic dessus ouvre le panneau des erreurs. Bureau seulement : le mobile n’a pas de barre d’état.",
+			breakdown: "Nombre par type",
+			total: "Total seul",
+			hidden: "Masquée",
+			grammarUnderline: "Soulignement des fautes de grammaire",
+			spellingUnderline: "Soulignement des fautes d’orthographe",
+			underlineDesc: "Forme du soulignement. Les couleurs se changent avec un extrait CSS (voir la documentation).",
+			wavy: "Ondulé",
+			dotted: "Pointillé",
+			solid: "Continu",
 		},
 		exceptions: {
 			heading: "Exceptions",
