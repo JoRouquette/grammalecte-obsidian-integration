@@ -11,7 +11,8 @@
 //   docs, test, refactor, build, ci, style, chore -> no release
 //
 // The tag is the bare version (1.2.3, no "v"), as Obsidian requires. The release is only ever
-// created as a draft: a person reviews it and publishes it by hand.
+// published when the maintainer approves the `release` environment: that approval is the
+// human check, so there is no draft to publish by hand afterwards.
 const plugin = (name) => require.resolve(name);
 
 module.exports = {
@@ -54,7 +55,7 @@ module.exports = {
 				prepareCmd:
 					'cmp -s release/manifest.json manifest.json && [ "$(jq -r .version manifest.json)" = "${nextRelease.version}" ] || { echo "The built manifest differs from the one to commit, or has the wrong version." >&2; exit 1; }',
 				successCmd:
-					'[ -z "$GITHUB_STEP_SUMMARY" ] || echo "Draft release ${nextRelease.version} is ready: review its files, then publish it." >> "$GITHUB_STEP_SUMMARY"',
+					'[ -z "$GITHUB_STEP_SUMMARY" ] || echo "Release ${nextRelease.version} is published." >> "$GITHUB_STEP_SUMMARY"',
 			},
 		],
 		[
@@ -67,7 +68,7 @@ module.exports = {
 		[
 			plugin('@semantic-release/github'),
 			{
-				draftRelease: true,
+				draftRelease: false,
 				assets: [
 					{ path: 'release/main.js', label: 'main.js' },
 					{ path: 'release/manifest.json', label: 'manifest.json' },
