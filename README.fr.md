@@ -8,7 +8,8 @@ Correction grammaticale et orthographique du français dans Obsidian, avec
 
 ## Fonctionnalités
 
-- Fautes de grammaire (en bleu) et d'orthographe (en rouge) soulignées directement dans l'éditeur.
+- Fautes de grammaire (en bleu) et d'orthographe (en rouge) soulignées directement dans l'éditeur, avec une forme de soulignement réglable par type (ondulé, pointillé ou continu).
+- La barre d'état donne le nombre de fautes par type et ouvre le panneau au clic ; son contenu se règle, ou elle se masque.
 - Un clic sur un soulignement ouvre une carte avec l'explication de Grammalecte, les corrections proposées et les actions (ignorer la règle, ajouter le mot au dictionnaire). Une fois la carte ouverte, tout se fait aussi au clavier : chiffres pour les suggestions, lettres pour les actions.
 - Un panneau latéral liste toutes les fautes de la note, avec filtre grammaire ou orthographe, accès direct à la faute et correction en un clic pour la grammaire.
 - Vérification à la demande, ou pendant la frappe (avec délai) si vous l'activez.

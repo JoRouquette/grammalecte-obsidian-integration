@@ -4,6 +4,7 @@ import type { EditorView } from "@codemirror/view";
 import { clearIssuesEffect, setIssuesEffect } from "./editor/extension";
 import { maskMarkdown } from "./markdown";
 import { truncateText } from "./offsets";
+import { countBreakdown } from "./status";
 import { createProvider } from "./providers";
 import type GrammalectePlugin from "./main";
 import type { Issue, Provider } from "./types";
@@ -200,7 +201,7 @@ export class Checker {
 				return true;
 			}
 			view.dispatch({ effects: setIssuesEffect.of(issues) });
-			this.plugin.setStatus(issues.length, truncated);
+			this.plugin.setStatus(issues.length, truncated, undefined, false, countBreakdown(issues));
 			this.outcomes.set(view, { ok: true, truncated });
 			this.plugin.notifyIssuesChanged(view);
 		} catch (error) {

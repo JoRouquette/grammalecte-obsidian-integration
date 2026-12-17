@@ -223,7 +223,7 @@ describe("Checker.checkView scheduling", () => {
 
 		expect(calls).toHaveLength(2);
 		expect(view.dispatch).toHaveBeenCalledTimes(1);
-		expect(plugin.setStatus).toHaveBeenLastCalledWith(1, false);
+		expect(plugin.setStatus).toHaveBeenLastCalledWith(1, false, undefined, false, expect.any(Object));
 	});
 
 	it("does not wait behind a check that failed", async () => {
@@ -314,7 +314,7 @@ describe("Checker.checkView stale results", () => {
 		calls[1]!.result.resolve([]);
 		await run;
 		expect(view.dispatch).toHaveBeenCalledTimes(1);
-		expect(plugin.setStatus).toHaveBeenLastCalledWith(0, false);
+		expect(plugin.setStatus).toHaveBeenLastCalledWith(0, false, undefined, false, { grammar: 0, spelling: 0 });
 	});
 });
 

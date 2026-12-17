@@ -11,7 +11,14 @@ import { LANGUAGE_SETTINGS, resolveLocale, setLocale, t, type LanguageSetting } 
 import type GrammalectePlugin from "../main";
 import { ServerProvider } from "../providers";
 import { KNOWN_CATEGORIES, categoryLabel } from "../editor/bulk";
-import { serverUrl, type AmbiguityPolicy, type IssueUi, type ProviderId } from "../settings";
+import {
+	serverUrl,
+	type AmbiguityPolicy,
+	type IssueUi,
+	type GrammalecteSettings,
+	type ProviderId,
+	type UnderlineStyle,
+} from "../settings";
 import { checkServerUrl } from "../url";
 import { engineStatus, installEngine, removeEngine } from "../engine/installer";
 
@@ -97,6 +104,35 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				this.renderRow(new Setting(containerEl), row);
 			}
 		}
+	}
+
+	private underlineChoices(): [UnderlineStyle, string][] {
+		return [
+			["wavy", t("settings.appearance.wavy")],
+			["dotted", t("settings.appearance.dotted")],
+			["solid", t("settings.appearance.solid")],
+		];
+	}
+
+	/** A dropdown row for a setting that holds one of a few values. */
+	private choiceRow<K extends "statusBarMode" | "grammarUnderline" | "spellingUnderline">(
+		name: string,
+		desc: string | undefined,
+		key: K,
+		choices: [GrammalecteSettings[K], string][],
+	): Row {
+		return {
+			name,
+			desc,
+			render: (setting) =>
+				setting.addDropdown((dropdown) => {
+					for (const [value, label] of choices) dropdown.addOption(value, label);
+					return dropdown.setValue(this.plugin.settings[key]).onChange(async (value) => {
+						this.plugin.settings[key] = value as GrammalecteSettings[K];
+						await this.plugin.saveAppearance();
+					});
+				}),
+		};
 	}
 
 	private renderRow(setting: Setting, row: Row): void {
@@ -233,6 +269,28 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						...this.toggleRow(t("settings.card.shortcuts"), t("settings.card.shortcutsDesc"), "cardShortcuts"),
 						visible: () => this.plugin.settings.issueUi === "card",
 					},
+				],
+			},
+			{
+				heading: t("settings.appearance.heading"),
+				rows: [
+					this.choiceRow(t("settings.appearance.statusBar"), t("settings.appearance.statusBarDesc"), "statusBarMode", [
+						["breakdown", t("settings.appearance.breakdown")],
+						["total", t("settings.appearance.total")],
+						["hidden", t("settings.appearance.hidden")],
+					]),
+					this.choiceRow(
+						t("settings.appearance.grammarUnderline"),
+						t("settings.appearance.underlineDesc"),
+						"grammarUnderline",
+						this.underlineChoices(),
+					),
+					this.choiceRow(
+						t("settings.appearance.spellingUnderline"),
+						undefined,
+						"spellingUnderline",
+						this.underlineChoices(),
+					),
 				],
 			},
 			{

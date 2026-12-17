@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, createDefaultSettings, sanitizeSettings } from "../src/settings";
+import { DEFAULT_SETTINGS, createDefaultSettings, sanitizeSettings, upgradeStoredSettings } from "../src/settings";
 
 describe("createDefaultSettings", () => {
 	it("returns a copy that shares no array or object with the defaults", () => {
@@ -11,6 +11,24 @@ describe("createDefaultSettings", () => {
 		expect(DEFAULT_SETTINGS.ignoredRules).toEqual([]);
 		expect(DEFAULT_SETTINGS.gcOptions).toEqual({});
 		expect(createDefaultSettings()).toEqual(DEFAULT_SETTINGS);
+	});
+});
+
+describe("appearance settings", () => {
+	it("defaults to different shapes for the two kinds, and the split status bar", () => {
+		expect(DEFAULT_SETTINGS.statusBarMode).toBe("breakdown");
+		expect(DEFAULT_SETTINGS.grammarUnderline).not.toBe(DEFAULT_SETTINGS.spellingUnderline);
+	});
+
+	it("keeps a valid choice and falls back on an invalid one", () => {
+		const kept = sanitizeSettings({ statusBarMode: "hidden", grammarUnderline: "solid", spellingUnderline: "dotted" });
+		expect(kept.statusBarMode).toBe("hidden");
+		expect(kept.grammarUnderline).toBe("solid");
+		expect(kept.spellingUnderline).toBe("dotted");
+		const bad = sanitizeSettings({ statusBarMode: "loud", grammarUnderline: 3, spellingUnderline: "double" });
+		expect(bad.statusBarMode).toBe(DEFAULT_SETTINGS.statusBarMode);
+		expect(bad.grammarUnderline).toBe(DEFAULT_SETTINGS.grammarUnderline);
+		expect(bad.spellingUnderline).toBe(DEFAULT_SETTINGS.spellingUnderline);
 	});
 });
 
@@ -48,6 +66,9 @@ describe("sanitizeSettings", () => {
 			bulkFixAmbiguity: "first",
 			issueUi: "menu",
 			cardShortcuts: false,
+			statusBarMode: "total",
+			grammarUnderline: "solid",
+			spellingUnderline: "dotted",
 		};
 		expect(sanitizeSettings(stored)).toEqual(stored);
 	});
@@ -142,5 +163,19 @@ describe("correction card settings", () => {
 	it("only takes a boolean for the shortcuts", () => {
 		expect(sanitizeSettings({ cardShortcuts: false }).cardShortcuts).toBe(false);
 		expect(sanitizeSettings({ cardShortcuts: "no" }).cardShortcuts).toBe(true);
+	});
+});
+
+describe("upgradeStoredSettings", () => {
+	it("keeps the wavy grammar underline of a profile saved before the shapes existed", () => {
+		const upgraded = sanitizeSettings(upgradeStoredSettings({ provider: "js" }));
+		expect(upgraded.grammarUnderline).toBe("wavy");
+		expect(upgraded.spellingUnderline).toBe("wavy");
+	});
+
+	it("leaves a fresh install and a profile that already chose a shape alone", () => {
+		expect(sanitizeSettings(upgradeStoredSettings(null)).grammarUnderline).toBe("dotted");
+		expect(sanitizeSettings(upgradeStoredSettings({})).grammarUnderline).toBe("dotted");
+		expect(sanitizeSettings(upgradeStoredSettings({ grammarUnderline: "solid" })).grammarUnderline).toBe("solid");
 	});
 });
