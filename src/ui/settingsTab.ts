@@ -3,6 +3,7 @@ import {
 	Notice,
 	PluginSettingTab,
 	Setting,
+	setIcon,
 	type ButtonComponent,
 	type SettingDefinition,
 	type SettingDefinitionItem,
@@ -20,6 +21,7 @@ import {
 	type UnderlineStyle,
 } from "../settings";
 import { checkServerUrl } from "../url";
+import { addEntries, removeEntry, sortedEntries } from "./listEdit";
 import { engineStatus, installEngine, removeEngine } from "../engine/installer";
 
 type ServerKey = "localServerUrl" | "remoteServerUrl";
@@ -55,6 +57,14 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 	private declarative = false;
 	private pendingCommits = new Map<ServerKey, () => Promise<void>>();
 	private urlNotes = new Map<ServerKey, () => void>();
+	/** The result of the last connection test of each server row, shown in the row itself. */
+	private serverStatus = new Map<ServerKey, { text: string; ok: boolean | null }>();
+	/** Bumped when the tab closes, so a test that finishes later does not write a stale result. */
+	private generation = 0;
+	/** Entries typed in a list field and not added yet; they are added when the tab closes. */
+	private pendingAdds = new Map<string, () => void>();
+	/** Counts the edits of each server URL, so a test started before an edit does not report. */
+	private testSeq = new Map<ServerKey, number>();
 
 	constructor(
 		app: App,
@@ -70,6 +80,9 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				new Notice(`Grammalecte: ${error instanceof Error ? error.message : String(error)}`, 8000);
 			});
 		}
+		for (const add of this.pendingAdds.values()) add();
+		this.generation += 1;
+		this.serverStatus.clear();
 		this.resetState();
 	}
 
@@ -144,6 +157,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 	private resetState(): void {
 		this.pendingCommits.clear();
 		this.urlNotes.clear();
+		this.pendingAdds.clear();
 	}
 
 	/** Shows or hides the rows that depend on another setting. */
@@ -157,9 +171,10 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		const provider = (): ProviderId => this.plugin.settings.provider;
 		const networked = (): boolean => provider() === "local" || provider() === "remote";
 		return [
+			{ rows: [this.languageRow()] },
 			{
+				heading: t("settings.engine.heading"),
 				rows: [
-					this.languageRow(),
 					{
 						name: t("settings.provider.name"),
 						desc: t("settings.provider.desc"),
@@ -311,8 +326,11 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 									}),
 							),
 					},
-					...this.bulkFamilyRows(),
 				],
+			},
+			{
+				heading: t("settings.bulk.familiesHeading"),
+				rows: this.bulkFamilyRows(),
 			},
 			{
 				heading: t("settings.exceptions.heading"),
@@ -320,11 +338,13 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 					this.listRow(
 						t("settings.exceptions.dictionary"),
 						t("settings.exceptions.dictionaryDesc"),
+						t("settings.exceptions.dictionaryPlaceholder"),
 						this.plugin.settings.ignoredWords,
 					),
 					this.listRow(
 						t("settings.exceptions.rules"),
 						t("settings.exceptions.rulesDesc"),
+						t("settings.exceptions.rulesPlaceholder"),
 						this.plugin.settings.ignoredRules,
 					),
 				],
@@ -384,28 +404,131 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		}));
 	}
 
-	private listRow(name: string, desc: string, values: string[]): Row {
+	/**
+	 * A list of exceptions: one line per entry with a button to remove it, and a field to add
+	 * entries (several at once when pasted, one per line or separated by commas).
+	 */
+	private listRow(name: string, desc: string, placeholder: string, values: string[]): Row {
 		return {
 			name,
 			desc,
-			render: (setting) =>
-				setting.addTextArea((area) =>
-					area
-						.setPlaceholder(t("settings.exceptions.placeholder"))
-						.setValue(values.join("\n"))
-						.onChange(async (value) => {
-							values.length = 0;
-							values.push(
-								...value
-									.split("\n")
-									.map((line) => line.trim())
-									.filter(Boolean),
-							);
-							await this.plugin.saveSettings(false);
-						}),
-				),
+			render: (setting) => {
+				setting.settingEl.addClass("grammalecte-list-setting");
+				const list = setting.settingEl.createDiv({
+					cls: "grammalecte-list",
+					attr: { role: "list", "aria-label": name },
+				});
+				// Said by screen readers after an addition or a removal; the list itself is rebuilt each time.
+				const announce = setting.settingEl.createDiv({
+					cls: "grammalecte-announce",
+					attr: { role: "status", "aria-live": "polite" },
+				});
+				const fail = (error: unknown): void => {
+					new Notice(`Grammalecte: ${error instanceof Error ? error.message : String(error)}`, 8000);
+				};
+				const save = (): void => {
+					this.plugin.saveSettings(false).catch(fail);
+				};
+				let input: HTMLInputElement | null = null;
+				const draw = (focusIndex?: number): void => {
+					list.empty();
+					if (values.length === 0) {
+						list.createDiv({
+							cls: "grammalecte-list-empty",
+							text: t("settings.exceptions.empty"),
+							attr: { role: "listitem" },
+						});
+						if (focusIndex !== undefined) input?.focus();
+						return;
+					}
+					const buttons: HTMLButtonElement[] = [];
+					for (const value of sortedEntries(values)) {
+						const item = list.createDiv({ cls: "grammalecte-list-item", attr: { role: "listitem" } });
+						item.createSpan({ cls: "grammalecte-list-value", text: value });
+						const remove = item.createEl("button", {
+							cls: "clickable-icon grammalecte-list-remove",
+							attr: { type: "button", "aria-label": t("settings.exceptions.remove", { value }) },
+						});
+						setIcon(remove, "x");
+						buttons.push(remove);
+						remove.addEventListener("click", () => {
+							const index = buttons.indexOf(remove);
+							if (removeEntry(values, value)) {
+								save();
+								announce.setText(t("settings.exceptions.removed", { value }));
+							}
+							draw(index);
+						});
+					}
+					if (focusIndex !== undefined) buttons[Math.min(focusIndex, buttons.length - 1)]?.focus();
+				};
+				draw();
+
+				let typed = "";
+				/** Adds what is typed. `notify` is false when the field is left, so a duplicate is not announced again. */
+				const addTyped = (notify: boolean): void => {
+					const { added, duplicates } = addEntries(values, typed);
+					if (notify && duplicates.length > 0) {
+						new Notice(`Grammalecte: ${t("settings.exceptions.duplicate", { value: duplicates.join(", ") })}`);
+					}
+					if (added.length > 0 || duplicates.length === 0) {
+						// An entry that was only a duplicate stays in the field, so it can be corrected.
+						typed = "";
+						if (input) input.value = "";
+					} else {
+						typed = typed.replace(/\s*[\r\n]+\s*/g, ", ");
+						if (input) input.value = typed;
+					}
+					if (added.length === 0) return;
+					draw();
+					save();
+					announce.setText(t("settings.exceptions.added", { count: added.length }));
+				};
+				const addPending = (): void => {
+					if (typed.trim()) addTyped(false);
+				};
+				this.pendingAdds.set(name, addPending);
+				let addButton: HTMLElement | null = null;
+				setting
+					.addText((text) => {
+						input = text.inputEl;
+						text.inputEl.setAttribute("aria-label", placeholder);
+						text.setPlaceholder(placeholder).onChange((value) => {
+							typed = value;
+						});
+						text.inputEl.addEventListener("keydown", (event) => {
+							if (event.key !== "Enter" || event.isComposing) return;
+							event.preventDefault();
+							addTyped(true);
+						});
+						// An input drops the line breaks of a pasted list: take the text from the clipboard.
+						text.inputEl.addEventListener("paste", (event) => {
+							const pasted = event.clipboardData?.getData("text") ?? "";
+							if (!/[\r\n]/.test(pasted)) return;
+							event.preventDefault();
+							const field = text.inputEl;
+							const start = field.selectionStart ?? field.value.length;
+							const end = field.selectionEnd ?? start;
+							typed = field.value.slice(0, start) + "\n" + pasted + "\n" + field.value.slice(end);
+							addTyped(true);
+						});
+						// What is typed and left is added, as the old text area saved it. Moving to a
+						// button of this row is not leaving it: the click must find its button.
+						text.inputEl.addEventListener("blur", (event) => {
+							const next = event.relatedTarget;
+							if (next instanceof Node && (list.contains(next) || addButton?.contains(next))) return;
+							addPending();
+						});
+					})
+					.addButton((button) => {
+						addButton = button.buttonEl;
+						button.buttonEl.setAttribute("aria-label", t("settings.exceptions.addTo", { name }));
+						button.setButtonText(t("settings.exceptions.add")).onClick(() => addTyped(true));
+					});
+			},
 		};
 	}
+
 	private serverRow(key: ServerKey, base: string, visible: () => boolean, placeholder: string): Row {
 		return {
 			name: t("settings.server.name"),
@@ -433,8 +556,17 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						throw error;
 					}
 				};
+				// Created once, empty, so a screen reader announces the text put in it later.
+				const statusEl = setting.infoEl.createDiv({
+					cls: "grammalecte-server-status",
+					attr: { role: "status", "aria-live": "polite" },
+				});
 				const refreshNote = (): void => {
 					setting.setDesc(this.serverDesc(key, base, typed));
+					const status = this.serverStatus.get(key);
+					statusEl.setText(status?.text ?? "");
+					statusEl.toggleClass("is-ok", status?.ok === true);
+					statusEl.toggleClass("is-error", status?.ok === false);
 				};
 				this.pendingCommits.set(key, apply);
 				this.urlNotes.set(key, refreshNote);
@@ -447,6 +579,8 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 							.onChange((value) => {
 								typed = value;
 								edited = true;
+								this.testSeq.set(key, (this.testSeq.get(key) ?? 0) + 1);
+								this.serverStatus.delete(key);
 								refreshNote();
 							});
 						text.inputEl.addEventListener("blur", () => {
@@ -462,18 +596,34 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 					.addButton((button) =>
 						button.setButtonText(t("settings.server.test")).onClick(async () => {
 							const url = serverUrl({ ...this.plugin.settings, [key]: typed.trim() });
+							const generation = this.generation;
+							const seq = this.testSeq.get(key) ?? 0;
+							const current = (): boolean => generation === this.generation && seq === (this.testSeq.get(key) ?? 0);
+							const report = (text: string, ok: boolean | null): void => {
+								if (!current()) return;
+								this.serverStatus.set(key, { text, ok });
+								// The row may have been drawn again since: refresh the latest one.
+								(this.urlNotes.get(key) ?? refreshNote)();
+							};
 							button.setDisabled(true);
+							report(t("settings.server.testing"), null);
 							try {
 								const version = await new ServerProvider(
 									url,
 									this.plugin.settings.provider === "remote" ? "remote" : "local",
 									this.plugin.settings.allowInsecureHttp,
 								).version();
-								new Notice(t("settings.server.reachable", { version, url }));
+								report(t("settings.server.reachable", { version, url }), true);
 							} catch (error) {
-								new Notice(`Grammalecte: ${error instanceof Error ? error.message : String(error)}`, 8000);
+								const reason = error instanceof Error ? error.message : String(error);
+								report(t("settings.server.unreachable", { url, reason }), false);
 							} finally {
 								button.setDisabled(false);
+								// A disabled button loses the focus; give it back.
+								const active = document.activeElement;
+								if (current() && (!active || active === document.body || active === button.buttonEl)) {
+									button.buttonEl.focus();
+								}
 							}
 						}),
 					);

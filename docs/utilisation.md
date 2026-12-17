@@ -139,22 +139,22 @@ Rien n'est figé dans le code, les réglages de la section *Bulk fixes* déciden
 | Réglage | Signification |
 | --- | --- |
 | **Interface language** | Langue des menus, messages et réglages du plugin : celle d'Obsidian (par défaut), l'anglais ou le français. Le nom des commandes ne change qu'après un redémarrage d'Obsidian |
-| **Grammar checker** | Le moteur à utiliser, avec son adresse ou l'installation du moteur intégré |
+| **Grammar checker** | Le moteur à utiliser, avec son adresse ou l'installation du moteur intégré. Le bouton *Test* affiche son résultat dans la ligne elle-même |
 | **Check as you type** | Revérifier peu après l'arrêt de la frappe |
 | **Typing delay** | Délai d'attente, de 300 à 5000 ms (1200 par défaut) |
 | **Grammar mistakes** | Signaler les fautes de grammaire |
 | **Spelling mistakes** | Signaler les mots inconnus |
 | **Ignore Markdown syntax** | Neutraliser code, maths, cibles de liens et frontmatter avant la vérification |
 | **Maximum note length** | Nombre de caractères vérifiés en une passe (60 000 par défaut) ; au-delà, la note est vérifiée jusqu'à cette limite et la barre d'état affiche `partial` |
-| **Personal dictionary** | Mots jamais signalés comme mal orthographiés, un par ligne |
-| **Ignored rules** | Identifiants de règles Grammalecte jamais signalées, un par ligne |
+| **Personal dictionary** | Mots jamais signalés comme mal orthographiés : une liste avec un bouton pour retirer chaque mot, et un champ pour en ajouter (plusieurs d'un coup en collant, un par ligne ou séparés par des virgules) |
+| **Ignored rules** | Identifiants de règles Grammalecte jamais signalées, modifiés de la même façon |
 | **Correction display** | Ce qui s'ouvre au clic sur une faute : la carte de correction (par défaut) ou le menu natif d'Obsidian |
 | **Keyboard shortcuts** | Sur la carte, les chiffres 1 à 9 appliquent une suggestion et une lettre lance une action (affichée à côté de chaque entrée) ; flèches, Entrée et Échap pour naviguer. Activé par défaut |
 | **Several suggestions** | Ce que fait une correction groupée d'une faute qui a plusieurs suggestions : la laisser, ou prendre la première |
 | **Fix: …** | Un interrupteur par famille de règles corrigée par les commandes *Fix typography* |
 
 Les identifiants de règles ressemblent à `g3__conf_marre_mare__b2_a1_1`. L'entrée de menu
-*Ignore this rule* remplit cette liste pour vous.
+*Ignore this rule* remplit cette liste pour vous. Les réglages sont rangés par thème : moteur de correction, vérification, correction, apparence, corrections groupées (avec leurs familles de règles) et exceptions.
 
 L'interface du plugin existe en anglais et en français. Cette page cite les intitulés en
 anglais, qui sont ceux de l'interface quand le réglage *Interface language* est sur l'anglais.

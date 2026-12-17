@@ -168,15 +168,15 @@ Nothing is hard-coded. The *Bulk fixes* settings decide what is corrected:
 | Setting | Meaning |
 | --- | --- |
 | **Interface language** | Language of the plugin's menus, messages and settings: follow Obsidian (default), English or French. Command names change after Obsidian restarts |
-| **Grammar checker** | Which backend to use, and its URL or engine install |
+| **Grammar checker** | Which backend to use, and its URL or engine install. The *Test* button shows its result in the row itself |
 | **Check as you type** | Re-check shortly after you stop typing |
 | **Typing delay** | How long to wait, 300–5000 ms (default 1200) |
 | **Grammar mistakes** | Report grammar errors |
 | **Spelling mistakes** | Report unknown words |
 | **Ignore Markdown syntax** | Blank out code, math, link targets and frontmatter before checking |
 | **Maximum note length** | Characters checked in one pass; longer notes are checked up to this limit and the status bar says `partial` |
-| **Personal dictionary** | Words never reported as misspelled, one per line |
-| **Ignored rules** | Grammalecte rule ids never reported, one per line |
+| **Personal dictionary** | Words never reported as misspelled: a list with a button to remove each word, and a field to add some (several at once when pasted, one per line or separated by commas) |
+| **Ignored rules** | Grammalecte rule ids never reported, edited the same way |
 | **Correction display** | What opens when you click an issue: the correction card (default) or Obsidian's native menu |
 | **Keyboard shortcuts** | On the card, digits 1–9 apply a suggestion and a letter runs an action (shown next to each entry); arrows move, Enter confirms, Escape closes. On by default |
 | **Status bar** | What the status bar item shows: the count by kind (default), the total only, or nothing. Desktop only |
