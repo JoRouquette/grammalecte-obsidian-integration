@@ -97,11 +97,15 @@ trade.
 
 ## Using it
 
-- Underlines appear as you stop typing. Click one to open the correction menu:
+- Underlines appear as you stop typing. Click one to open the correction card (or the native menu, see *Correction display* in the settings):
   - a suggestion applies it immediately;
   - **Ignore this rule** silences that Grammalecte rule everywhere;
   - **Add to personal dictionary** silences that word everywhere;
   - **Learn more** opens Grammalecte's explanation page, when the rule has one.
+  - from the keyboard, on the card: digits 1–9 apply the matching suggestion, a letter runs the
+    action that shows it (`R` fix the rule, `T` fix the type, `D` dictionary, `I` ignore the rule,
+    `L` learn more), the arrows move, Enter confirms and Escape closes. The *Keyboard shortcuts*
+    setting turns this off.
 - The correction menu also offers **Fix the N occurrences of this rule** and
   **Fix all N issues of type …** when the note holds several, see
   [Fixing many issues at once](#fixing-many-issues-at-once).
@@ -166,6 +170,8 @@ Nothing is hard-coded. The *Bulk fixes* settings decide what is corrected:
 | **Maximum note length** | Characters checked in one pass; longer notes are checked up to this limit and the status bar says `partial` |
 | **Personal dictionary** | Words never reported as misspelled, one per line |
 | **Ignored rules** | Grammalecte rule ids never reported, one per line |
+| **Correction display** | What opens when you click an issue: the correction card (default) or Obsidian's native menu |
+| **Keyboard shortcuts** | On the card, digits 1–9 apply a suggestion and a letter runs an action (shown next to each entry); arrows move, Enter confirms, Escape closes. On by default |
 | **Several suggestions** | What a bulk fix does with an issue that has more than one suggestion: leave it alone, or take the first |
 | **Fix: …** | One switch per rule family corrected by the *Fix typography* commands |
 

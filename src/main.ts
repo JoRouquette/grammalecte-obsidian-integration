@@ -2,6 +2,7 @@ import { MarkdownView, Notice, Plugin } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import { Checker } from "./checker";
 import { checkAndFix, type BulkScope } from "./editor/bulkCommands";
+import { closeIssueCard } from "./editor/card";
 import { createCheckerExtension } from "./editor/extension";
 import { debounce } from "./debounce";
 import { resolveLocale, setLocale, t } from "./i18n";
@@ -66,6 +67,7 @@ export default class GrammalectePlugin extends Plugin {
 
 	onunload(): void {
 		this.refreshEditors.cancel();
+		closeIssueCard();
 		this.checker.unload();
 	}
 

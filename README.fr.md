@@ -9,7 +9,7 @@ Correction grammaticale et orthographique du français dans Obsidian, avec
 ## Fonctionnalités
 
 - Fautes de grammaire (en bleu) et d'orthographe (en rouge) soulignées directement dans l'éditeur.
-- Un clic sur un soulignement affiche l'explication de Grammalecte, les corrections proposées, et deux actions : ignorer la règle ou ajouter le mot à votre dictionnaire.
+- Un clic sur un soulignement ouvre une carte avec l'explication de Grammalecte, les corrections proposées et les actions (ignorer la règle, ajouter le mot au dictionnaire). Une fois la carte ouverte, tout se fait aussi au clavier : chiffres pour les suggestions, lettres pour les actions.
 - Vérification à la demande, ou pendant la frappe (avec délai) si vous l'activez.
 - Correction groupée : toutes les apostrophes typographiques ou toutes les espaces insécables d'une note d'un seul geste, annulable d'un seul Ctrl+Z.
 - Trois moteurs interchangeables, dont un qui fonctionne hors ligne et sur mobile.

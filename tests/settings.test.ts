@@ -46,6 +46,8 @@ describe("sanitizeSettings", () => {
 			maxTextLength: 1234,
 			bulkFixCategories: ["apos", "ocr"],
 			bulkFixAmbiguity: "first",
+			issueUi: "menu",
+			cardShortcuts: false,
 		};
 		expect(sanitizeSettings(stored)).toEqual(stored);
 	});
@@ -121,5 +123,24 @@ describe("sanitizeSettings", () => {
 
 	it("trims server URLs", () => {
 		expect(sanitizeSettings({ localServerUrl: "  http://x:1  " }).localServerUrl).toBe("http://x:1");
+	});
+});
+
+describe("correction card settings", () => {
+	it("defaults to the card with shortcuts on", () => {
+		expect(DEFAULT_SETTINGS.issueUi).toBe("card");
+		expect(DEFAULT_SETTINGS.cardShortcuts).toBe(true);
+	});
+
+	it("accepts the known displays and rejects anything else", () => {
+		expect(sanitizeSettings({ issueUi: "menu" }).issueUi).toBe("menu");
+		expect(sanitizeSettings({ issueUi: "card" }).issueUi).toBe("card");
+		expect(sanitizeSettings({ issueUi: "popup" }).issueUi).toBe("card");
+		expect(sanitizeSettings({ issueUi: 1 }).issueUi).toBe("card");
+	});
+
+	it("only takes a boolean for the shortcuts", () => {
+		expect(sanitizeSettings({ cardShortcuts: false }).cardShortcuts).toBe(false);
+		expect(sanitizeSettings({ cardShortcuts: "no" }).cardShortcuts).toBe(true);
 	});
 });

@@ -11,6 +11,11 @@ const MAX_FAMILY_LENGTH = 40;
 
 export const AMBIGUITY_POLICIES: readonly AmbiguityPolicy[] = ["skip", "first"];
 
+/** How a click on an underlined issue is answered: the correction card, or Obsidian's native menu. */
+export type IssueUi = "card" | "menu";
+
+export const ISSUE_UIS: readonly IssueUi[] = ["card", "menu"];
+
 export interface GrammalecteSettings {
 	/** Interface language: "system" follows Obsidian. */
 	language: LanguageSetting;
@@ -37,6 +42,10 @@ export interface GrammalecteSettings {
 	bulkFixCategories: string[];
 	/** What a bulk fix does with an issue that has several suggestions. */
 	bulkFixAmbiguity: AmbiguityPolicy;
+	/** What opens when an issue is clicked. */
+	issueUi: IssueUi;
+	/** Digits and letters trigger the suggestions and actions of the correction card. */
+	cardShortcuts: boolean;
 }
 
 export const DEFAULT_SETTINGS: GrammalecteSettings = {
@@ -59,6 +68,8 @@ export const DEFAULT_SETTINGS: GrammalecteSettings = {
 	// Families with a single obvious correction: punctuation, spacing and apostrophes.
 	bulkFixCategories: ["apos", "nbsp", "unit", "esp", "typo", "num"],
 	bulkFixAmbiguity: "skip",
+	issueUi: "card",
+	cardShortcuts: true,
 };
 
 export function serverUrl(settings: GrammalecteSettings): string {
@@ -99,6 +110,8 @@ export function sanitizeSettings(raw: unknown): GrammalecteSettings {
 			if (PROVIDERS.includes(value as ProviderId)) settings[key] = value;
 		} else if (key === "language") {
 			if (LANGUAGE_SETTINGS.includes(value as LanguageSetting)) settings[key] = value;
+		} else if (key === "issueUi") {
+			if (ISSUE_UIS.includes(value as IssueUi)) settings[key] = value;
 		} else if (key === "bulkFixAmbiguity") {
 			if (AMBIGUITY_POLICIES.includes(value as AmbiguityPolicy)) settings[key] = value;
 		} else if (typeof fallback === "boolean") {

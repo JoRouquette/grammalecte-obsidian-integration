@@ -11,12 +11,12 @@ import { LANGUAGE_SETTINGS, resolveLocale, setLocale, t, type LanguageSetting } 
 import type GrammalectePlugin from "../main";
 import { ServerProvider } from "../providers";
 import { KNOWN_CATEGORIES, categoryLabel } from "../editor/bulk";
-import { serverUrl, type AmbiguityPolicy, type ProviderId } from "../settings";
+import { serverUrl, type AmbiguityPolicy, type IssueUi, type ProviderId } from "../settings";
 import { checkServerUrl } from "../url";
 import { engineStatus, installEngine, removeEngine } from "../engine/installer";
 
 type ServerKey = "localServerUrl" | "remoteServerUrl";
-type ToggleKey = "checkAsYouType" | "checkGrammar" | "checkSpelling" | "ignoreMarkdownSyntax";
+type ToggleKey = "checkAsYouType" | "checkGrammar" | "checkSpelling" | "ignoreMarkdownSyntax" | "cardShortcuts";
 
 /** One row of the tab, described once and shown by both rendering paths. */
 interface Row {
@@ -207,6 +207,31 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 									}
 								}),
 							),
+					},
+				],
+			},
+			{
+				heading: t("settings.card.heading"),
+				rows: [
+					{
+						name: t("settings.card.ui"),
+						desc: t("settings.card.uiDesc"),
+						render: (setting) =>
+							setting.addDropdown((dropdown) =>
+								dropdown
+									.addOption("card", t("settings.card.card"))
+									.addOption("menu", t("settings.card.menu"))
+									.setValue(this.plugin.settings.issueUi)
+									.onChange(async (value) => {
+										this.plugin.settings.issueUi = value as IssueUi;
+										await this.plugin.saveSettings(false);
+										this.redraw();
+									}),
+							),
+					},
+					{
+						...this.toggleRow(t("settings.card.shortcuts"), t("settings.card.shortcutsDesc"), "cardShortcuts"),
+						visible: () => this.plugin.settings.issueUi === "card",
 					},
 				],
 			},

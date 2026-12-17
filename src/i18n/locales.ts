@@ -46,6 +46,12 @@ export const en = {
 		ruleIgnored: "Rule {rule} ignored.",
 		learnMore: "Learn more",
 	},
+	card: {
+		grammar: "Grammar",
+		spelling: "Spelling",
+		unknownWord: "Unknown word: {word}",
+		suggestions: "Suggestions",
+	},
 	modal: {
 		title: "Fix {count} issues?",
 		apply: "Apply",
@@ -168,6 +174,17 @@ export const en = {
 			family: "Fix: {label}",
 			familyDesc: 'Rule family "{family}". Ticked families are corrected by the "Fix typography" commands.',
 		},
+		card: {
+			heading: "Correction",
+			ui: "Correction display",
+			uiDesc:
+				"What opens when you click an underlined issue: a card with the explanation, suggestions and actions, or Obsidian's native menu.",
+			card: "Correction card",
+			menu: "Native menu",
+			shortcuts: "Keyboard shortcuts",
+			shortcutsDesc:
+				"On the card, the digits 1 to 9 apply a suggestion and a letter runs an action. The arrows move, Enter confirms and Escape closes.",
+		},
 		exceptions: {
 			heading: "Exceptions",
 			dictionary: "Personal dictionary",
@@ -225,6 +242,12 @@ export const fr: Translations = {
 		ignoreRule: "Ignorer cette règle",
 		ruleIgnored: "Règle {rule} ignorée.",
 		learnMore: "En savoir plus",
+	},
+	card: {
+		grammar: "Grammaire",
+		spelling: "Orthographe",
+		unknownWord: "Mot inconnu" + NB + ": {word}",
+		suggestions: "Suggestions",
 	},
 	modal: {
 		title: "Corriger {count} erreurs" + NB + "?",
@@ -350,6 +373,17 @@ export const fr: Translations = {
 			family: "Corriger" + NB + ": {label}",
 			familyDesc:
 				"Famille de règles «" + NB + "{family}" + NB + "». Les familles cochées sont corrigées par les commandes «" + NB + "Corriger la typographie" + NB + "».",
+		},
+		card: {
+			heading: "Correction",
+			ui: "Affichage de la correction",
+			uiDesc:
+				"Ce qui s’ouvre au clic sur une faute soulignée : une carte avec l’explication, les suggestions et les actions, ou le menu natif d’Obsidian.",
+			card: "Carte de correction",
+			menu: "Menu natif",
+			shortcuts: "Raccourcis clavier",
+			shortcutsDesc:
+				"Sur la carte, les chiffres 1 à 9 appliquent une suggestion et une lettre lance une action. Les flèches déplacent, Entrée valide et Échap ferme.",
 		},
 		exceptions: {
 			heading: "Exceptions",
