@@ -220,10 +220,8 @@ On every push to `main`, the **Release Obsidian plugin** workflow checks whether
 release is due. If it is, it lints, tests, builds and attests the plugin, then waits
 for the approval of the `release` environment. After that approval it commits the new
 version (`manifest.json`, `versions.json`, `package.json` and `CHANGELOG.md`), creates
-the tag and a **draft** release with `main.js`, `manifest.json` and `styles.css`.
-
-Check the draft's files, then publish it by hand: that is the moment the release
-becomes public. See [docs/publication.md](docs/publication.md) (in French) for the
+the tag and the release with `main.js`, `manifest.json` and `styles.css`. The approval is
+the moment the release becomes public. See [docs/publication.md](docs/publication.md) (in French) for the
 one-time setup and for recovering from a failed run.
 
 ## Credits

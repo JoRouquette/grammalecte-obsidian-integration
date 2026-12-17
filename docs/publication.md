@@ -29,9 +29,9 @@ mis à jour par le workflow, dans le commit de release, avec le `CHANGELOG.md`.
 1. calcule la version suivante à blanc (job `plan`) et s'arrête s'il n'y a rien à publier ;
 2. vérifie, construit et atteste le plugin à cette version (jobs `build` et `attest`) ;
 3. attend votre approbation de l'environnement `release` ;
-4. une fois approuvé, écrit la version, la committe sur `main`, crée l'étiquette puis une release en **brouillon** avec `main.js`, `manifest.json` et `styles.css` (job `release`).
+4. une fois approuvé, écrit la version, la committe sur `main`, crée l'étiquette puis la release, publiée, avec `main.js`, `manifest.json` et `styles.css` (job `release`).
 
-Vérifier les fichiers du brouillon, puis le publier : c'est ce geste qui rend la version publique.
+Votre approbation est le geste qui rend la version publique : il n'y a pas de brouillon à publier ensuite. Avant d'approuver, les fichiers qui seront publiés se téléchargent dans l'artefact `release-files` de l'exécution.
 Aucun commit de release, aucune étiquette et aucune release ne se fait sans votre approbation. Les
 jobs `plan`, `build` et `attest` tournent seuls et ne publient aucune release. `attest` enregistre toutefois une attestation de provenance, y compris pour une version dont l'exécution sera ensuite rejetée ou périmée. Elle désigne le commit de `main` qui a servi à construire, pas le commit de release, qui ajoute seulement la version et le `CHANGELOG.md`.
 
@@ -48,7 +48,7 @@ périmée : l'approuver échoue sur « main moved ». Rejetez-la, puis approuvez
 récente, qui replanifie la release. Tant que la périmée n'est pas rejetée ou terminée, la suivante
 reste en file.
 
-**Fenêtre de publication.** Le commit de release, qui met `manifest.json` à la nouvelle version, est sur `main` et l'étiquette existe avant que le brouillon soit publié. Publiez le brouillon sans tarder après l'approbation. Une version étiquetée mais jamais publiée est comptée par semantic-release : la suivante repart de cette étiquette et saute la version. Pour défaire une release : supprimez le brouillon, puis l'étiquette distante, puis annulez le commit de release par une pull request (`git revert`). Sa fusion relance `plan` : l'exécution qui suit annonce de nouveau la version tant que les commits `fix` sont dans l'historique, donc rejetez-la si vous ne voulez pas republier. Pour maintenir la release, recréez le brouillon à la main (voir « Quand un workflow échoue » : n'y supprimez pas l'étiquette).
+**Fenêtre de publication.** Le commit de release, qui met `manifest.json` à la nouvelle version, est sur `main` et l'étiquette existe avant que la release soit publiée : le plugin crée d'abord la release en brouillon, y envoie les fichiers, puis la publie. Si le job échoue entre les deux, la version est étiquetée mais pas publiée : semantic-release la compte, et la suivante repart de cette étiquette et saute la version (voir « Quand un workflow échoue »). Une release publiée ne se rattrape pas toujours en supprimant son étiquette : si les « releases immuables » de GitHub sont activées sur le dépôt (Settings > General), l'étiquette et les fichiers sont verrouillés dès la publication, la version est définitive et se corrige par une version suivante. Sinon, pour défaire une release : supprimez la release, puis l'étiquette distante, puis annulez le commit de release par une pull request (`git revert`). Sa fusion relance `plan` : l'exécution qui suit annonce de nouveau la version tant que les commits `fix` sont dans l'historique, donc rejetez-la si vous ne voulez pas republier. Pour reprendre une release manquante, recréez-la à la main (voir « Quand un workflow échoue » : n'y supprimez pas l'étiquette).
 
 ## Mise en place (une seule fois)
 
@@ -78,9 +78,9 @@ L'étiquette `1.0.0` existe déjà, sur le commit de la première release publi�
 ## Quand un workflow échoue
 
 - Avant l'approbation, rien n'est publié : corrigez et relancez (`workflow_dispatch` sur `main`).
-- Dans le job `release`, l'ordre est : commit de release poussé sur `main`, puis étiquette, puis brouillon. **Ne supprimez pas l'étiquette pour relancer le workflow** : le commit de release est déjà sur `main`, et un rejeu ajouterait une seconde section au `CHANGELOG.md`, un second commit de release et un second brouillon.
-  - Si l'étiquette existe mais pas le brouillon : recréez le brouillon à la main avec `gh release create <version> --draft --verify-tag --title <version> --notes-file <notes> main.js manifest.json styles.css`, depuis le dossier où vous avez téléchargé l'artefact `release-files` de l'exécution. Les notes sont la section de la version dans `CHANGELOG.md`.
-  - Si le commit de release est sur `main` sans étiquette : vérifiez que `main` n'a pas avancé depuis, créez l'étiquette à la main sur ce commit, puis le brouillon comme ci-dessus.
+- Dans le job `release`, l'ordre est : commit de release poussé sur `main`, puis étiquette, puis release. **Ne supprimez pas l'étiquette pour relancer le workflow** : le commit de release est déjà sur `main`, et un rejeu ajouterait une seconde section au `CHANGELOG.md`, un second commit de release et une seconde release.
+  - Si l'étiquette existe mais que la release n'est pas publiée : ouvrez d'abord la page des releases. Si un **brouillon** porte la version (le plugin l'a créé puis a échoué en route), vérifiez qu'il contient `main.js`, `manifest.json` et `styles.css` (sinon `gh release upload <version> --clobber main.js manifest.json styles.css`, ou l'interface web si `gh` ne trouve pas le brouillon), puis publiez-le depuis la page des releases (Edit, puis Publish release) ou avec `gh release edit <version> --draft=false`. S'il n'y a aucun brouillon, recréez la release à la main, en brouillon puis publiée (c'est la forme qui convient aussi aux releases immuables), avec `gh release create <version> --draft --verify-tag --title <version> --notes-file <notes> main.js manifest.json styles.css`, depuis le dossier où vous avez téléchargé l'artefact `release-files` de l'exécution. Les notes sont la section de la version dans `CHANGELOG.md`. Vérifiez les trois fichiers du brouillon, puis `gh release edit <version> --draft=false`.
+  - Si le commit de release est sur `main` sans étiquette : vérifiez que `main` n'a pas avancé depuis, créez l'étiquette à la main sur ce commit, puis la release comme ci-dessus.
 - Un `plan` sans version annoncée n'est pas une erreur : il n'y a rien à publier.
 
 ## Annuaire des plugins Obsidian

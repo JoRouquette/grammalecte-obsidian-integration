@@ -3,8 +3,8 @@ name: Release Obsidian plugin
 # The version is computed from the Conventional Commits that reach main (see
 # .github/release/release.config.cjs). When a release is due, the plugin is built and
 # attested, then the `release` job waits for the approval of the `release` environment.
-# It commits the new version, creates the tag and a DRAFT release: a person reviews the
-# draft and publishes it by hand.
+# It commits the new version, creates the tag and publishes the release: the approval of the
+# environment is the human check.
 on:
     push:
         branches:
@@ -52,7 +52,7 @@ jobs:
                   if [ -z "$planned" ]; then
                     echo "No release is due." >> "$GITHUB_STEP_SUMMARY"
                   else
-                    echo "Release $planned is planned. Approve the release environment to publish it as a draft." >> "$GITHUB_STEP_SUMMARY"
+                    echo "Release $planned is planned. Approve the release environment to publish it." >> "$GITHUB_STEP_SUMMARY"
                   fi
 
     build:
@@ -145,7 +145,7 @@ jobs:
                       release/styles.css
 
     release:
-        # Commits the version, tags it and creates the draft release, after the approval of
+        # Commits the version, tags it and publishes the release, after the approval of
         # the maintainer. It builds nothing: the npm tooling of semantic-release only handles
         # the files that were built and attested above.
         needs: [plan, build, attest]
@@ -205,7 +205,7 @@ jobs:
 
             # main requires a pull request: the release commit is pushed with a token of
             # someone who may bypass that rule (see docs/publication.md).
-            - name: Commit the version, tag it and create the draft release
+            - name: Commit the version, tag it and publish the release
               env:
                   RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
                   PLANNED: ${{ needs.plan.outputs.version }}
