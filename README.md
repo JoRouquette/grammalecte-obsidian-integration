@@ -13,6 +13,8 @@ click one to read the explanation and apply a correction.
 - Click an underline for Grammalecte's explanation, its suggested corrections,
   and a way to ignore that rule or add the word to your dictionary.
 - Checks when you ask, or as you type (debounced) once you turn that on.
+- Fixes a whole family of mistakes at once, such as every typographic
+  apostrophe or no-break space of a note, in a single undo step.
 - Three interchangeable backends, including one that runs fully offline and on
   mobile.
 - Markdown-aware: code, math, link targets and frontmatter are not checked.
@@ -100,6 +102,9 @@ trade.
   - **Ignore this rule** silences that Grammalecte rule everywhere;
   - **Add to personal dictionary** silences that word everywhere;
   - **Learn more** opens Grammalecte's explanation page, when the rule has one.
+- The correction menu also offers **Fix the N occurrences of this rule** and
+  **Fix all N issues of type …** when the note holds several, see
+  [Fixing many issues at once](#fixing-many-issues-at-once).
 - The ribbon icon (✓) checks the current note on demand.
 - The status bar shows the issue count for the current note, `no issue`, or
   `error` — hover it for the reason.
@@ -111,8 +116,41 @@ trade.
 | **Check the current note** | Runs a check now, and reports connection errors immediately |
 | **Clear highlights** | Removes the underlines from the current note |
 | **Toggle checking as you type** | Switches between live and on-demand checking |
+| **Fix typography in the note** | Checks again, then fixes every issue of the families ticked in the settings |
+| **Fix typography in the selection** | The same, limited to the selected text |
+| **Fix every issue in the note (asks first)** | Fixes issues of any family, after listing how many there are for each rule; issues with several suggestions follow the "Several suggestions" setting |
 
 Assign hotkeys to them in *Settings → Hotkeys*.
+
+### Fixing many issues at once
+
+Grammalecte reports many mistakes that have exactly one correction: a straight
+apostrophe that should be typographic, a space that should be a no-break space,
+two spaces in a row. Fixing them one click at a time is tedious, so the plugin
+can fix them together.
+
+- From the correction menu: **Fix the N occurrences of this rule** (same rule id)
+  and **Fix all N issues of type …** (same Grammalecte family, such as `apos` or
+  `nbsp`).
+- From the command palette: the three commands above.
+
+Every fix goes through the same checks as a single suggestion: the text must be
+unchanged since the check, the replacement must be of reasonable length, and
+Markdown syntax is left alone. All the changes land in one transaction, so one
+undo reverts them all. Blanks at the start or the end of a line are never changed, since they can be a
+Markdown hard line break or a list indentation. Issues that cannot be fixed safely are left alone and
+counted in the notice, for instance `12 fixed, 3 left alone (3 with several
+suggestions)`.
+
+Nothing is hard-coded. The *Bulk fixes* settings decide what is corrected:
+
+- **Several suggestions** — leave such an issue alone (default) or take the
+  first suggestion.
+- **Fix: …** — one switch per Grammalecte family. Defaults: typographic
+  apostrophe, no-break space, space before a unit, extra space, typographic
+  signs and number formatting. Tick more, including families that Grammalecte
+  disables by default (`ocr`, `mapos`, `liga`, `poncfin`; enable them first with
+  the server options), or untick them all.
 
 ## Settings
 
@@ -127,6 +165,8 @@ Assign hotkeys to them in *Settings → Hotkeys*.
 | **Maximum note length** | Characters checked in one pass; longer notes are checked up to this limit and the status bar says `partial` |
 | **Personal dictionary** | Words never reported as misspelled, one per line |
 | **Ignored rules** | Grammalecte rule ids never reported, one per line |
+| **Several suggestions** | What a bulk fix does with an issue that has more than one suggestion: leave it alone, or take the first |
+| **Fix: …** | One switch per rule family corrected by the *Fix typography* commands |
 
 Rule ids look like `g3__conf_marre_mare__b2_a1_1`; the *Ignore this rule* menu
 entry fills this list for you.

@@ -16,6 +16,14 @@ interface QueuedCheck {
 	resolve: (outcome: Promise<void>) => void;
 }
 
+/** How the last check of a view ended. */
+export interface CheckOutcome {
+	/** The result was painted: it matches the document as it is. */
+	ok: boolean;
+	/** The note was longer than the limit, so only its beginning was checked. */
+	truncated: boolean;
+}
+
 /** Scheduling state of one editor view: one check in flight, at most one waiting. */
 interface ViewState {
 	running: Promise<void> | null;
@@ -42,6 +50,7 @@ export class Checker {
 	private provider: Provider | null = null;
 	private lastErrorAt = 0;
 	private states = new WeakMap<EditorView, ViewState>();
+	private outcomes = new WeakMap<EditorView, CheckOutcome>();
 	private disposed = false;
 
 	constructor(private readonly plugin: GrammalectePlugin) {}
@@ -172,6 +181,7 @@ export class Checker {
 		if (text.length === 0) {
 			view.dispatch({ effects: clearIssuesEffect.of(null) });
 			this.plugin.setStatus(0);
+			this.outcomes.set(view, { ok: true, truncated: false });
 			return false;
 		}
 		const truncated = text.length > this.settings.maxTextLength;
@@ -181,13 +191,29 @@ export class Checker {
 			// A reload or a clear replaced this run: its owner reports the status.
 			if (isStale()) return false;
 			// The document may have changed while we were waiting; offsets would be stale.
-			if (view.state.doc.toString() !== text) return true;
+			if (view.state.doc.toString() !== text) {
+				this.outcomes.set(view, { ok: false, truncated });
+				return true;
+			}
 			view.dispatch({ effects: setIssuesEffect.of(issues) });
 			this.plugin.setStatus(issues.length, truncated);
+			this.outcomes.set(view, { ok: true, truncated });
 		} catch (error) {
-			if (!isStale()) this.reportError(error, notifyErrors);
+			if (!isStale()) {
+				this.outcomes.set(view, { ok: false, truncated });
+				this.reportError(error, notifyErrors);
+			}
 		}
 		return false;
+	}
+
+	/** The outcome of the last check of `view`, or undefined when none ended since `forgetOutcome`. */
+	lastOutcome(view: EditorView): CheckOutcome | undefined {
+		return this.outcomes.get(view);
+	}
+
+	forgetOutcome(view: EditorView): void {
+		this.outcomes.delete(view);
 	}
 
 	clearView(view: EditorView): void {

@@ -43,6 +43,8 @@ describe("sanitizeSettings", () => {
 			ignoredRules: ["a", "b"],
 			ignoredWords: ["mot"],
 			maxTextLength: 1234,
+			bulkFixCategories: ["apos", "ocr"],
+			bulkFixAmbiguity: "first",
 		};
 		expect(sanitizeSettings(stored)).toEqual(stored);
 	});
@@ -57,6 +59,8 @@ describe("sanitizeSettings", () => {
 			ignoredRules: { a: 1 },
 			gcOptions: [true],
 			maxTextLength: null,
+			bulkFixCategories: "apos",
+			bulkFixAmbiguity: "all",
 		});
 		expect(result).toEqual(DEFAULT_SETTINGS);
 	});
@@ -88,6 +92,30 @@ describe("sanitizeSettings", () => {
 		const result = sanitizeSettings(raw);
 		expect(result).toEqual(DEFAULT_SETTINGS);
 		expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+	});
+
+	it("lets the user pick any family or none for bulk fixes", () => {
+		expect(sanitizeSettings({ bulkFixCategories: [] }).bulkFixCategories).toEqual([]);
+		expect(sanitizeSettings({ bulkFixCategories: ["ocr", 3, "liga"] }).bulkFixCategories).toEqual(["ocr", "liga"]);
+		expect(sanitizeSettings({}).bulkFixCategories).toEqual(["apos", "nbsp", "unit", "esp", "typo", "num"]);
+	});
+
+	it("normalizes the bulk fix families: trims, removes duplicates, caps the list", () => {
+		expect(sanitizeSettings({ bulkFixCategories: [" apos ", "apos", "nbsp"] }).bulkFixCategories).toEqual(["apos", "nbsp"]);
+		expect(sanitizeSettings({ bulkFixCategories: ["x".repeat(41)] }).bulkFixCategories).toEqual([]);
+		const many = Array.from({ length: 200 }, (_, index) => `f${index}`);
+		expect(sanitizeSettings({ bulkFixCategories: many }).bulkFixCategories).toHaveLength(64);
+	});
+
+	it("does not share the default families with the result", () => {
+		sanitizeSettings({}).bulkFixCategories.push("ocr");
+		expect(DEFAULT_SETTINGS.bulkFixCategories).not.toContain("ocr");
+	});
+
+	it("only accepts known bulk fix ambiguity policies", () => {
+		expect(sanitizeSettings({ bulkFixAmbiguity: "first" }).bulkFixAmbiguity).toBe("first");
+		expect(sanitizeSettings({ bulkFixAmbiguity: "skip" }).bulkFixAmbiguity).toBe("skip");
+		expect(sanitizeSettings({ bulkFixAmbiguity: "all" }).bulkFixAmbiguity).toBe("skip");
 	});
 
 	it("trims server URLs", () => {

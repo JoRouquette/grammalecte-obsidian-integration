@@ -1,6 +1,7 @@
 import { MarkdownView, Notice, Plugin } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import { Checker } from "./checker";
+import { checkAndFix, type BulkScope } from "./editor/bulkCommands";
 import { createCheckerExtension } from "./editor/extension";
 import { debounce } from "./debounce";
 import { createDefaultSettings, sanitizeSettings, type GrammalecteSettings } from "./settings";
@@ -38,6 +39,9 @@ export default class GrammalectePlugin extends Plugin {
 				if (view) this.checker.clearView(view);
 			},
 		});
+		this.addBulkCommand("fix-typography-note", "Fix typography in the note", "families", false);
+		this.addBulkCommand("fix-typography-selection", "Fix typography in the selection", "families", true);
+		this.addBulkCommand("fix-all-note", "Fix every issue in the note (asks first)", "everything", false);
 		this.addCommand({
 			id: "toggle-check-as-you-type",
 			name: "Toggle checking as you type",
@@ -98,6 +102,22 @@ export default class GrammalectePlugin extends Plugin {
 		}
 		this.setStatus(null, false, undefined, true);
 		await this.checker.checkView(view, true);
+	}
+
+	private addBulkCommand(id: string, name: string, scope: BulkScope, selectionOnly: boolean): void {
+		this.addCommand({
+			id,
+			name,
+			editorCallback: () => {
+				const view = this.activeEditorView();
+				if (view) {
+					checkAndFix(this, view, scope, selectionOnly).catch((error: unknown) => {
+						console.error("Grammalecte: bulk fix failed", error);
+						new Notice("Grammalecte: the bulk fix failed, nothing was changed. See the console.");
+					});
+				}
+			},
+		});
 	}
 
 	async addIgnoredWord(word: string): Promise<void> {
