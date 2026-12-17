@@ -1,3 +1,9 @@
+## [1.4.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.3.0...1.4.0) (2026-12-17)
+
+### Features
+
+* add a side panel listing the issues of the note ([c549817](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/c5498178e7bc38d60b65c2dd337dfb06b77fd942))
+
 ## [1.3.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.2.0...1.3.0) (2026-12-17)
 
 ### Features
