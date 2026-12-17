@@ -1,3 +1,9 @@
+## [1.1.1](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.1.0...1.1.1) (2026-12-17)
+
+### Bug Fixes
+
+* draw the wavy underline as a background image ([b1cec28](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/b1cec28fcd2ac576de839d65436ee7a0f3a3b3c7))
+
 ## [1.1.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.0.1...1.1.0) (2026-12-17)
 
 ### Features
