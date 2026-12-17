@@ -4,6 +4,7 @@ import { Checker } from "./checker";
 import { checkAndFix, type BulkScope } from "./editor/bulkCommands";
 import { createCheckerExtension } from "./editor/extension";
 import { debounce } from "./debounce";
+import { resolveLocale, setLocale, t } from "./i18n";
 import { createDefaultSettings, sanitizeSettings, type GrammalecteSettings } from "./settings";
 import { GrammalecteSettingTab } from "./ui/settingsTab";
 
@@ -15,43 +16,47 @@ export default class GrammalectePlugin extends Plugin {
 	checker!: Checker;
 	private readonly refreshEditors = debounce(() => this.refreshOpenEditors(), REFRESH_DELAY_MS);
 	private statusBar: HTMLElement | null = null;
+	private status: { count: number | null; truncated: boolean; error?: string; checking: boolean } = {
+		count: null,
+		truncated: false,
+		checking: false,
+	};
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
+		setLocale(resolveLocale(this.settings.language));
 		this.checker = new Checker(this);
 		this.registerEditorExtension(createCheckerExtension(this));
 		this.statusBar = this.addStatusBarItem();
 		this.statusBar.addClass("grammalecte-status");
 		this.setStatus(null);
 
-		this.addRibbonIcon("spell-check", "Check grammar (Grammalecte)", () => void this.checkActiveNote());
+		this.addRibbonIcon("spell-check", t("commands.ribbon"), () => void this.checkActiveNote());
 
 		this.addCommand({
 			id: "check-note",
-			name: "Check the current note",
+			name: t("commands.checkNote"),
 			editorCallback: () => void this.checkActiveNote(),
 		});
 		this.addCommand({
 			id: "clear-highlights",
-			name: "Clear highlights",
+			name: t("commands.clearHighlights"),
 			editorCallback: () => {
 				const view = this.activeEditorView();
 				if (view) this.checker.clearView(view);
 			},
 		});
-		this.addBulkCommand("fix-typography-note", "Fix typography in the note", "families", false);
-		this.addBulkCommand("fix-typography-selection", "Fix typography in the selection", "families", true);
-		this.addBulkCommand("fix-all-note", "Fix every issue in the note (asks first)", "everything", false);
+		this.addBulkCommand("fix-typography-note", t("commands.fixTypographyNote"), "families", false);
+		this.addBulkCommand("fix-typography-selection", t("commands.fixTypographySelection"), "families", true);
+		this.addBulkCommand("fix-all-note", t("commands.fixAllNote"), "everything", false);
 		this.addCommand({
 			id: "toggle-check-as-you-type",
-			name: "Toggle checking as you type",
+			name: t("commands.toggleCheckAsYouType"),
 			callback: async () => {
 				this.settings.checkAsYouType = !this.settings.checkAsYouType;
 				await this.saveSettings(false);
 				new Notice(
-					this.settings.checkAsYouType
-						? "Grammalecte: checking as you type."
-						: "Grammalecte: checking on demand only.",
+					`Grammalecte: ${t(this.settings.checkAsYouType ? "notices.checkingAsYouType" : "notices.checkingOnDemand")}`,
 				);
 			},
 		});
@@ -97,7 +102,7 @@ export default class GrammalectePlugin extends Plugin {
 	async checkActiveNote(): Promise<void> {
 		const view = this.activeEditorView();
 		if (!view) {
-			new Notice("Grammalecte: open a note in edit mode first.");
+			new Notice(`Grammalecte: ${t("notices.openNoteFirst")}`);
 			return;
 		}
 		this.setStatus(null, false, undefined, true);
@@ -113,7 +118,7 @@ export default class GrammalectePlugin extends Plugin {
 				if (view) {
 					checkAndFix(this, view, scope, selectionOnly).catch((error: unknown) => {
 						console.error("Grammalecte: bulk fix failed", error);
-						new Notice("Grammalecte: the bulk fix failed, nothing was changed. See the console.");
+						new Notice(`Grammalecte: ${t("notices.bulkFailed")}`);
 					});
 				}
 			},
@@ -134,13 +139,20 @@ export default class GrammalectePlugin extends Plugin {
 
 	/** Updates the status bar: issue count, error message, or idle. */
 	setStatus(count: number | null, truncated = false, error?: string, checking = false): void {
+		this.status = { count, truncated, error, checking };
+		this.renderStatus();
+	}
+
+	/** Draws the last status again, e.g. after the interface language changed. */
+	renderStatus(): void {
 		if (!this.statusBar) return;
+		const { count, truncated, error, checking } = this.status;
 		if (checking) {
-			this.statusBar.setText("Grammalecte: checking…");
+			this.statusBar.setText(`Grammalecte: ${t("status.checking")}`);
 			return;
 		}
 		if (error) {
-			this.statusBar.setText("Grammalecte: error");
+			this.statusBar.setText(`Grammalecte: ${t("status.error")}`);
 			this.statusBar.setAttr("aria-label", error);
 			return;
 		}
@@ -149,8 +161,8 @@ export default class GrammalectePlugin extends Plugin {
 			this.statusBar.setText("Grammalecte");
 			return;
 		}
-		const suffix = truncated ? " (partial)" : "";
-		this.statusBar.setText(count === 0 ? `Grammalecte: no issue${suffix}` : `Grammalecte: ${count}${suffix}`);
+		const suffix = truncated ? ` (${t("status.partial")})` : "";
+		this.statusBar.setText(count === 0 ? `Grammalecte: ${t("status.noIssue")}${suffix}` : `Grammalecte: ${count}${suffix}`);
 	}
 }
 

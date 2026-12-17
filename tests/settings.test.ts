@@ -30,6 +30,7 @@ describe("sanitizeSettings", () => {
 
 	it("keeps valid stored values", () => {
 		const stored = {
+			language: "fr",
 			provider: "js",
 			localServerUrl: "http://example:1",
 			remoteServerUrl: "https://remote",

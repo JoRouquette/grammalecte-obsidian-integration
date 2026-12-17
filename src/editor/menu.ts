@@ -5,15 +5,16 @@ import { applyIssueReplacement } from "./apply";
 import { byCategories, byRule, categoryLabel, planBulkFix } from "./bulk";
 import { runBulkFix } from "./bulkRun";
 import { allIssues } from "./extension";
+import { t } from "../i18n";
 import type { Issue } from "../types";
 import { safeDocumentationUrl } from "../url";
 
 function applySuggestion(view: EditorView, issue: Issue, replacement: string): void {
 	const result = applyIssueReplacement(view, issue, replacement);
 	if (result === "stale") {
-		new Notice("The text changed since it was checked, so the suggestion was not applied.");
+		new Notice(t("menu.staleSuggestion"));
 	} else if (result === "unsafe") {
-		new Notice("This suggestion could not be applied safely (links, formatting or unusual content). Edit the text by hand.");
+		new Notice(t("menu.unsafeSuggestion"));
 	}
 }
 
@@ -33,7 +34,7 @@ function addBulkItems(menu: Menu, plugin: GrammalectePlugin, view: EditorView, i
 	if (ruleCount > 1) {
 		menu.addItem((item) =>
 			item
-				.setTitle(`Fix the ${ruleCount} occurrences of this rule`)
+				.setTitle(t("menu.fixRule", { count: ruleCount }))
 				.setIcon("replace-all")
 				.onClick(() => runBulkFix(plugin, view, { match: byRule(issue.ruleId) })),
 		);
@@ -41,7 +42,7 @@ function addBulkItems(menu: Menu, plugin: GrammalectePlugin, view: EditorView, i
 	if (category && categoryCount > ruleCount && categoryCount > 1) {
 		menu.addItem((item) =>
 			item
-				.setTitle(`Fix all ${categoryCount} issues of type “${categoryLabel(category)}”`)
+				.setTitle(t("menu.fixCategory", { count: categoryCount, label: categoryLabel(category) }))
 				.setIcon("replace-all")
 				.onClick(() => runBulkFix(plugin, view, { match: byCategories([category]) })),
 		);
@@ -70,7 +71,7 @@ export async function showIssueMenu(
 			);
 		}
 	} else {
-		menu.addItem((item) => item.setTitle("No suggestion").setDisabled(true));
+		menu.addItem((item) => item.setTitle(t("menu.noSuggestion")).setDisabled(true));
 	}
 
 	addBulkItems(menu, plugin, view, issue);
@@ -79,21 +80,21 @@ export async function showIssueMenu(
 	if (issue.kind === "spelling") {
 		menu.addItem((item) =>
 			item
-				.setTitle("Add to personal dictionary")
+				.setTitle(t("menu.addToDictionary"))
 				.setIcon("book-plus")
 				.onClick(async () => {
 					await plugin.addIgnoredWord(issue.word.normalize("NFC"));
-					new Notice(`“${issue.word}” added to your dictionary.`);
+					new Notice(t("menu.wordAdded", { word: issue.word }));
 				}),
 		);
 	} else {
 		menu.addItem((item) =>
 			item
-				.setTitle("Ignore this rule")
+				.setTitle(t("menu.ignoreRule"))
 				.setIcon("ban")
 				.onClick(async () => {
 					await plugin.addIgnoredRule(issue.ruleId);
-					new Notice(`Rule ${issue.ruleId} ignored.`);
+					new Notice(t("menu.ruleIgnored", { rule: issue.ruleId }));
 				}),
 		);
 	}
@@ -101,7 +102,7 @@ export async function showIssueMenu(
 	if (url) {
 		menu.addItem((item) =>
 			item
-				.setTitle("Learn more")
+				.setTitle(t("menu.learnMore"))
 				.setIcon("external-link")
 				.onClick(() => window.open(url, "_blank", "noopener,noreferrer")),
 		);

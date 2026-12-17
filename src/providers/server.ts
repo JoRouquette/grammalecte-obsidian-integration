@@ -3,6 +3,7 @@ import type { CheckOptions, Issue, Provider, RawGrammarError, RawSpellingError }
 import { codePointToUtf16, wellFormed } from "../offsets";
 import { paragraphOffsets, toIssue } from "../types";
 import { checkServerUrl, resolveServerUrl } from "../url";
+import { t } from "../i18n";
 
 /** How long a request may take before it is abandoned. */
 export const SERVER_TIMEOUT_MS = 15_000;
@@ -64,12 +65,12 @@ export class ServerProvider implements Provider {
 	}
 
 	private unexpected(detail: string): Error {
-		return new Error(`${this.baseUrl} sent an unexpected response (${detail}); is it a Grammalecte server?`);
+		return new Error(t("errors.unexpectedResponse", { url: this.baseUrl, detail }));
 	}
 
 	private throwServerError(response: ServerResponse): void {
 		if (!response.error) return;
-		throw new Error(typeof response.error === "string" ? response.error : `${this.baseUrl} reported an error.`);
+		throw new Error(typeof response.error === "string" ? response.error : t("errors.serverError", { url: this.baseUrl }));
 	}
 
 	/** Reads one list of raw errors, checking offsets against the paragraph it belongs to. */
@@ -169,7 +170,7 @@ export class ServerProvider implements Provider {
 		const timeout = new Promise<never>((_, reject) => {
 			timer = window.setTimeout(() => {
 				timedOut = true;
-				reject(new Error(`${baseUrl} did not answer within ${SERVER_TIMEOUT_MS / 1000} s.`));
+				reject(new Error(t("errors.timeout", { url: baseUrl, seconds: SERVER_TIMEOUT_MS / 1000 })));
 			}, SERVER_TIMEOUT_MS);
 		});
 		let response;
@@ -186,18 +187,18 @@ export class ServerProvider implements Provider {
 			response = await Promise.race([request, timeout]);
 		} catch (error) {
 			if (timedOut) throw error;
-			throw new Error(`Cannot reach ${baseUrl}: ${error instanceof Error ? error.message : String(error)}`);
+			throw new Error(t("errors.unreachable", { url: baseUrl, detail: error instanceof Error ? error.message : String(error) }));
 		} finally {
 			window.clearTimeout(timer);
 		}
 		if (response.status >= 400) {
-			throw new Error(`${baseUrl} answered HTTP ${response.status}.`);
+			throw new Error(t("errors.httpStatus", { url: baseUrl, status: response.status }));
 		}
 		let json: unknown;
 		try {
 			json = response.json;
 		} catch {
-			throw new Error(`${baseUrl} did not return JSON; is it a Grammalecte server?`);
+			throw new Error(t("errors.notJson", { url: baseUrl }));
 		}
 		if (!isRecord(json)) throw this.unexpected("not a JSON object");
 		return json;

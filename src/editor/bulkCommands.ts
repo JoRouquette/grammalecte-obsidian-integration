@@ -1,5 +1,6 @@
 import { Notice } from "obsidian";
 import type { EditorView } from "@codemirror/view";
+import { t } from "../i18n";
 import type GrammalectePlugin from "../main";
 import { ConfirmBulkFixModal } from "../ui/confirmModal";
 import { anyIssue, byCategories, describeBulkFix } from "./bulk";
@@ -24,12 +25,12 @@ export async function checkAndFix(
 	selectionOnly: boolean,
 ): Promise<void> {
 	if (running.has(view)) {
-		new Notice("Grammalecte: a bulk fix is already running on this note.");
+		new Notice(`Grammalecte: ${t("notices.bulkAlreadyRunning")}`);
 		return;
 	}
 	const { from, to } = view.state.selection.main;
 	if (selectionOnly && from === to) {
-		new Notice("Grammalecte: select some text first.");
+		new Notice(`Grammalecte: ${t("notices.selectTextFirst")}`);
 		return;
 	}
 	running.add(view);
@@ -38,13 +39,13 @@ export async function checkAndFix(
 		plugin.checker.forgetOutcome(view);
 		await plugin.checker.checkView(view, true);
 		if (view.state.doc !== documentBefore) {
-			new Notice("Grammalecte: the note changed during the check. Run the command again.");
+			new Notice(`Grammalecte: ${t("notices.changedDuringCheck")}`);
 			return;
 		}
 		const outcome = plugin.checker.lastOutcome(view);
 		// A failed check was already reported by the checker; nothing is changed.
 		if (!outcome) {
-			new Notice("Grammalecte: the check was interrupted. Run the command again.");
+			new Notice(`Grammalecte: ${t("notices.checkInterrupted")}`);
 			return;
 		}
 		if (!outcome.ok) return;
@@ -57,10 +58,10 @@ export async function checkAndFix(
 			return;
 		}
 		const lines = [...plan.rules].sort((a, b) => b[1] - a[1]).map(([rule, count]) => `${rule}: ${count}`);
-		if (outcome.truncated) lines.push("The note is longer than the checking limit: its end is not included.");
-		new ConfirmBulkFixModal(plugin.app, `Fix ${plan.fixed} issues?`, lines, () => {
+		if (outcome.truncated) lines.push(t("modal.truncated"));
+		new ConfirmBulkFixModal(plugin.app, t("modal.title", { count: plan.fixed }), lines, () => {
 			if (!view.dom.isConnected || view.state.doc !== documentBefore) {
-				new Notice("Grammalecte: the note changed meanwhile, nothing was changed.");
+				new Notice(`Grammalecte: ${t("notices.changedMeanwhile")}`);
 				return;
 			}
 			runBulkFix(plugin, view, options);

@@ -1,3 +1,5 @@
+import { LANGUAGE_SETTINGS, type LanguageSetting } from "./i18n";
+
 export type ProviderId = "local" | "remote" | "js";
 
 /** What a bulk fix does with an issue whose rule offers several corrections. */
@@ -10,6 +12,8 @@ const MAX_FAMILY_LENGTH = 40;
 export const AMBIGUITY_POLICIES: readonly AmbiguityPolicy[] = ["skip", "first"];
 
 export interface GrammalecteSettings {
+	/** Interface language: "system" follows Obsidian. */
+	language: LanguageSetting;
 	provider: ProviderId;
 	localServerUrl: string;
 	remoteServerUrl: string;
@@ -36,6 +40,7 @@ export interface GrammalecteSettings {
 }
 
 export const DEFAULT_SETTINGS: GrammalecteSettings = {
+	language: "system",
 	provider: "local",
 	// The default port of the Grammalecte server.
 	localServerUrl: "http://localhost:8080",
@@ -92,6 +97,8 @@ export function sanitizeSettings(raw: unknown): GrammalecteSettings {
 		const value = Object.prototype.hasOwnProperty.call(raw, key) ? raw[key] : undefined;
 		if (key === "provider") {
 			if (PROVIDERS.includes(value as ProviderId)) settings[key] = value;
+		} else if (key === "language") {
+			if (LANGUAGE_SETTINGS.includes(value as LanguageSetting)) settings[key] = value;
 		} else if (key === "bulkFixAmbiguity") {
 			if (AMBIGUITY_POLICIES.includes(value as AmbiguityPolicy)) settings[key] = value;
 		} else if (typeof fallback === "boolean") {

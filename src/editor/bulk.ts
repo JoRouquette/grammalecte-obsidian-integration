@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { AmbiguityPolicy } from "../settings";
 import type { Issue } from "../types";
 import { isBoundedReplacement } from "./apply";
@@ -34,28 +35,14 @@ export interface BulkPlan {
 	overlapping: number;
 }
 
-/** Display names of the families Grammalecte reports; any other family shows its own code. */
-const CATEGORY_LABELS: Record<string, string> = {
-	apos: "typographic apostrophe",
-	nbsp: "non-breaking space",
-	unit: "space before a unit",
-	esp: "extra space",
-	tab: "extra tab",
-	typo: "typographic sign",
-	num: "number formatting",
-	virg: "comma",
-	maj: "capital letter",
-	ocr: "scanning error",
-	mapos: "missing apostrophe",
-	liga: "ligature",
-	poncfin: "final punctuation",
-};
+/** The families Grammalecte reports that have a display name; any other family shows its own code. */
+const CATEGORY_KEYS = ["apos", "nbsp", "unit", "esp", "tab", "typo", "num", "virg", "maj", "ocr", "mapos", "liga", "poncfin"] as const;
 
 /** The families the settings tab offers; a family found only in the stored settings is offered too. */
-export const KNOWN_CATEGORIES: readonly string[] = Object.keys(CATEGORY_LABELS);
+export const KNOWN_CATEGORIES: readonly string[] = CATEGORY_KEYS;
 
 export function categoryLabel(category: string): string {
-	return Object.prototype.hasOwnProperty.call(CATEGORY_LABELS, category) ? (CATEGORY_LABELS[category] ?? category) : category;
+	return (CATEGORY_KEYS as readonly string[]).includes(category) ? t(`categories.${category as (typeof CATEGORY_KEYS)[number]}`) : category;
 }
 
 export function byRule(ruleId: string): (issue: Issue) => boolean {
@@ -160,17 +147,17 @@ export function leftAlone(plan: BulkPlan): number {
 /** One line for the notice shown after a bulk fix. */
 export function describeBulkFix(plan: BulkPlan, truncated = false): string {
 	const left = leftAlone(plan);
-	const tail = truncated ? " The note is longer than the checking limit: its end was not checked." : "";
-	if (plan.fixed === 0 && left === 0) return `Nothing to fix.${tail}`;
+	const tail = truncated ? t("bulk.truncatedTail") : "";
+	if (plan.fixed === 0 && left === 0) return `${t("bulk.nothingToFix")}${tail}`;
 	const parts: string[] = [];
-	parts.push(plan.fixed === 0 ? "Nothing fixed" : `${plan.fixed} fixed`);
+	parts.push(plan.fixed === 0 ? t("bulk.nothingFixed") : t("bulk.fixed", { count: plan.fixed }));
 	if (left > 0) {
 		const reasons: string[] = [];
-		if (plan.ambiguous > 0) reasons.push(`${plan.ambiguous} with several suggestions`);
-		if (plan.unsafe > 0) reasons.push(`${plan.unsafe} unsafe to apply`);
-		if (plan.stale > 0) reasons.push(`${plan.stale} out of date`);
-		if (plan.overlapping > 0) reasons.push(`${plan.overlapping} overlapping`);
-		parts.push(`${left} left alone (${reasons.join(", ")})`);
+		if (plan.ambiguous > 0) reasons.push(t("bulk.reasonAmbiguous", { count: plan.ambiguous }));
+		if (plan.unsafe > 0) reasons.push(t("bulk.reasonUnsafe", { count: plan.unsafe }));
+		if (plan.stale > 0) reasons.push(t("bulk.reasonStale", { count: plan.stale }));
+		if (plan.overlapping > 0) reasons.push(t("bulk.reasonOverlapping", { count: plan.overlapping }));
+		parts.push(t("bulk.leftAlone", { count: left, reasons: reasons.join(", ") }));
 	}
 	return `${parts.join(", ")}.${tail}`;
 }

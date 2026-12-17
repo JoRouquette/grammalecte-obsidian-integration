@@ -1,11 +1,11 @@
+import { t } from "./i18n";
+
 /** Outcome of checking a user-supplied Grammalecte server address. */
 export type ServerUrlCheck =
 	| { status: "ok"; url: string }
 	/** Plain HTTP towards a host that is not this machine: needs explicit consent. */
 	| { status: "insecure"; url: string }
 	| { status: "invalid"; message: string };
-
-const NO_URL_MESSAGE = "No server URL configured.";
 
 /** True for `localhost`, 127.0.0.0/8 and `[::1]`, the hosts where plain HTTP never leaves the machine. */
 export function isLoopbackHost(hostname: string): boolean {
@@ -23,22 +23,22 @@ export function isLoopbackHost(hostname: string): boolean {
  */
 export function checkServerUrl(raw: string): ServerUrlCheck {
 	const trimmed = raw.trim();
-	if (trimmed === "") return { status: "invalid", message: NO_URL_MESSAGE };
+	if (trimmed === "") return { status: "invalid", message: t("errors.noServerUrl") };
 
 	let parsed: URL;
 	try {
 		parsed = new URL(trimmed);
 	} catch {
-		return { status: "invalid", message: "The server URL is not a valid address (expected e.g. https://host:port)." };
+		return { status: "invalid", message: t("errors.invalidServerUrl") };
 	}
 	if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-		return { status: "invalid", message: "The server URL must start with https:// or http://." };
+		return { status: "invalid", message: t("errors.badProtocol") };
 	}
 	if (parsed.username !== "" || parsed.password !== "") {
-		return { status: "invalid", message: "The server URL must not contain a username or a password." };
+		return { status: "invalid", message: t("errors.urlCredentials") };
 	}
 	if (parsed.hostname === "") {
-		return { status: "invalid", message: "The server URL has no host." };
+		return { status: "invalid", message: t("errors.noHost") };
 	}
 
 	const url = `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
@@ -56,10 +56,7 @@ export function resolveServerUrl(raw: string, allowInsecureHttp: boolean): strin
 	const check = checkServerUrl(raw);
 	if (check.status === "invalid") throw new Error(check.message);
 	if (check.status === "insecure" && !allowInsecureHttp) {
-		throw new Error(
-			"This server uses plain HTTP over the network, so your text would travel unencrypted. " +
-				"Use https://, or confirm the risk in the plugin settings.",
-		);
+		throw new Error(t("errors.insecureHttp"));
 	}
 	return check.url;
 }

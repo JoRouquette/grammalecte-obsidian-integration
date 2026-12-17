@@ -163,6 +163,17 @@ export class MenuItem {
 	}
 }
 
+/** Language reported by the stub; tests change it with setStubLanguage. */
+let stubLanguage = "en";
+
+export function setStubLanguage(code: string): void {
+	stubLanguage = code;
+}
+
+export function getLanguage(): string {
+	return stubLanguage;
+}
+
 export const Platform = { isMobile: false, isDesktop: true, isDesktopApp: true };
 
 export class App {

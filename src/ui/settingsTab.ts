@@ -7,6 +7,7 @@ import {
 	type SettingDefinition,
 	type SettingDefinitionItem,
 } from "obsidian";
+import { LANGUAGE_SETTINGS, resolveLocale, setLocale, t, type LanguageSetting } from "../i18n";
 import type GrammalectePlugin from "../main";
 import { ServerProvider } from "../providers";
 import { KNOWN_CATEGORIES, categoryLabel } from "../editor/bulk";
@@ -122,15 +123,16 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		return [
 			{
 				rows: [
+					this.languageRow(),
 					{
-						name: "Grammar checker",
-						desc: "Where the text is analysed.",
+						name: t("settings.provider.name"),
+						desc: t("settings.provider.desc"),
 						render: (setting) =>
 							setting.addDropdown((dropdown) =>
 								dropdown
-									.addOption("local", "Local Grammalecte server")
-									.addOption("remote", "Remote Grammalecte server")
-									.addOption("js", "Bundled engine (offline, works on mobile)")
+									.addOption("local", t("settings.provider.local"))
+									.addOption("remote", t("settings.provider.remote"))
+									.addOption("js", t("settings.provider.js"))
 									.setValue(this.plugin.settings.provider)
 									.onChange(async (value) => {
 										this.plugin.settings.provider = value as ProviderId;
@@ -141,19 +143,19 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 					},
 					this.serverRow(
 						"localServerUrl",
-						"Address of the grammalecte-server.py instance running on this machine.",
+						t("settings.server.localDesc"),
 						() => provider() === "local",
 						"http://localhost:8080",
 					),
 					this.serverRow(
 						"remoteServerUrl",
-						"Address of a Grammalecte server you trust. Your note text is sent to it.",
+						t("settings.server.remoteDesc"),
 						() => provider() === "remote",
 						"https://grammalecte.example.org",
 					),
 					{
-						name: "Allow unencrypted connections",
-						desc: "Send your text over plain HTTP to a server that is not on this machine. Anyone on the network path can read it. Leave off unless you accept that.",
+						name: t("settings.insecure.name"),
+						desc: t("settings.insecure.desc"),
 						visible: networked,
 						render: (setting) =>
 							setting.addToggle((toggle) =>
@@ -168,12 +170,12 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				],
 			},
 			{
-				heading: "Checking",
+				heading: t("settings.checking.heading"),
 				rows: [
-					this.toggleRow("Check as you type", "Re-check the note shortly after you stop typing.", "checkAsYouType"),
+					this.toggleRow(t("settings.checking.asYouType"), t("settings.checking.asYouTypeDesc"), "checkAsYouType"),
 					{
-						name: "Typing delay",
-						desc: "How long to wait after the last keystroke, in milliseconds.",
+						name: t("settings.checking.delay"),
+						desc: t("settings.checking.delayDesc"),
 						render: (setting) =>
 							setting.addSlider((slider) =>
 								slider
@@ -185,16 +187,16 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 									}),
 							),
 					},
-					this.toggleRow("Grammar mistakes", undefined, "checkGrammar"),
-					this.toggleRow("Spelling mistakes", undefined, "checkSpelling"),
+					this.toggleRow(t("settings.checking.grammar"), undefined, "checkGrammar"),
+					this.toggleRow(t("settings.checking.spelling"), undefined, "checkSpelling"),
 					this.toggleRow(
-						"Ignore Markdown syntax",
-						"Blank out code, math, link targets and frontmatter before checking.",
+						t("settings.checking.ignoreMarkdown"),
+						t("settings.checking.ignoreMarkdownDesc"),
 						"ignoreMarkdownSyntax",
 					),
 					{
-						name: "Maximum note length",
-						desc: "Characters checked in a single pass; longer notes are checked up to this limit.",
+						name: t("settings.checking.maxLength"),
+						desc: t("settings.checking.maxLengthDesc"),
 						render: (setting) =>
 							setting.addText((text) =>
 								text.setValue(String(this.plugin.settings.maxTextLength)).onChange(async (value) => {
@@ -209,16 +211,16 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				],
 			},
 			{
-				heading: "Bulk fixes",
+				heading: t("settings.bulk.heading"),
 				rows: [
 					{
-						name: "Several suggestions",
-						desc: "What a bulk fix does with an issue whose rule offers more than one correction.",
+						name: t("settings.bulk.ambiguity"),
+						desc: t("settings.bulk.ambiguityDesc"),
 						render: (setting) =>
 							setting.addDropdown((dropdown) =>
 								dropdown
-									.addOption("skip", "Leave it alone")
-									.addOption("first", "Take the first suggestion")
+									.addOption("skip", t("settings.bulk.skip"))
+									.addOption("first", t("settings.bulk.first"))
 									.setValue(this.plugin.settings.bulkFixAmbiguity)
 									.onChange(async (value) => {
 										this.plugin.settings.bulkFixAmbiguity = value as AmbiguityPolicy;
@@ -230,21 +232,39 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				],
 			},
 			{
-				heading: "Exceptions",
+				heading: t("settings.exceptions.heading"),
 				rows: [
 					this.listRow(
-						"Personal dictionary",
-						"Words that are never reported as misspelled.",
+						t("settings.exceptions.dictionary"),
+						t("settings.exceptions.dictionaryDesc"),
 						this.plugin.settings.ignoredWords,
 					),
 					this.listRow(
-						"Ignored rules",
-						"Grammalecte rule identifiers that are never reported.",
+						t("settings.exceptions.rules"),
+						t("settings.exceptions.rulesDesc"),
 						this.plugin.settings.ignoredRules,
 					),
 				],
 			},
 		];
+	}
+
+	private languageRow(): Row {
+		return {
+			name: t("settings.language.name"),
+			desc: t("settings.language.desc"),
+			render: (setting) =>
+				setting.addDropdown((dropdown) => {
+					for (const option of LANGUAGE_SETTINGS) dropdown.addOption(option, t(`settings.language.${option}`));
+					return dropdown.setValue(this.plugin.settings.language).onChange(async (value) => {
+						this.plugin.settings.language = value as LanguageSetting;
+						setLocale(resolveLocale(this.plugin.settings.language));
+						await this.plugin.saveSettings(false);
+						this.plugin.renderStatus();
+						this.redraw();
+					});
+				}),
+		};
 	}
 
 	private toggleRow(name: string, desc: string | undefined, key: ToggleKey): Row {
@@ -266,8 +286,8 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		const chosen = this.plugin.settings.bulkFixCategories;
 		const families = [...KNOWN_CATEGORIES, ...chosen.filter((family) => !KNOWN_CATEGORIES.includes(family))];
 		return families.map((family) => ({
-			name: `Fix: ${categoryLabel(family)}`,
-			desc: `Rule family "${family}". Ticked families are corrected by the "Fix typography" commands.`,
+			name: t("settings.bulk.family", { label: categoryLabel(family) }),
+			desc: t("settings.bulk.familyDesc", { family }),
 			render: (setting: Setting) =>
 				setting.addToggle((toggle) =>
 					toggle.setValue(chosen.includes(family)).onChange(async (value) => {
@@ -288,7 +308,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 			render: (setting) =>
 				setting.addTextArea((area) =>
 					area
-						.setPlaceholder("One entry per line")
+						.setPlaceholder(t("settings.exceptions.placeholder"))
 						.setValue(values.join("\n"))
 						.onChange(async (value) => {
 							values.length = 0;
@@ -305,7 +325,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 	}
 	private serverRow(key: ServerKey, base: string, visible: () => boolean, placeholder: string): Row {
 		return {
-			name: "Server URL",
+			name: t("settings.server.name"),
 			desc: base,
 			visible,
 			render: (setting) => {
@@ -357,7 +377,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						});
 					})
 					.addButton((button) =>
-						button.setButtonText("Test").onClick(async () => {
+						button.setButtonText(t("settings.server.test")).onClick(async () => {
 							const url = serverUrl({ ...this.plugin.settings, [key]: typed.trim() });
 							button.setDisabled(true);
 							try {
@@ -366,7 +386,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 									this.plugin.settings.provider === "remote" ? "remote" : "local",
 									this.plugin.settings.allowInsecureHttp,
 								).version();
-								new Notice(`Grammalecte ${version} reachable at ${url}.`);
+								new Notice(t("settings.server.reachable", { version, url }));
 							} catch (error) {
 								new Notice(`Grammalecte: ${error instanceof Error ? error.message : String(error)}`, 8000);
 							} finally {
@@ -383,29 +403,26 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 	private serverDesc(key: ServerKey, base: string, url: string): string {
 		const parts = [base];
 		if (key === "localServerUrl") {
-			parts.push("Start the server with: python3 grammalecte-server.py -p 8080 (from the Grammalecte Python package).");
+			parts.push(t("settings.server.startHint"));
 		}
 		if (checkServerUrl(url).status === "insecure") {
 			parts.push(
-				this.plugin.settings.allowInsecureHttp
-					? "Warning: this server uses plain HTTP over the network. Your text is sent unencrypted."
-					: "This server uses plain HTTP over the network, so nothing is sent to it. Use https://, or allow unencrypted connections.",
+				this.plugin.settings.allowInsecureHttp ? t("settings.server.insecureAllowed") : t("settings.server.insecureBlocked"),
 			);
 		}
 		return parts.join(" ");
 	}
 
 	private engineRow(visible: () => boolean): Row {
-		const base =
-			"Downloads the official JavaScript engine (~9 MB) into the plugin folder. Checking then runs locally, in a worker.";
+		const base = t("settings.engine.desc");
 		return {
-			name: "Grammalecte engine",
+			name: t("settings.engine.name"),
 			desc: base,
 			visible,
 			render: (setting) => {
 				const refreshStatus = async () => {
 					const status = await engineStatus(this.plugin);
-					const text = status.installed ? "Engine installed." : (status.problem ?? "Engine not installed yet.");
+					const text = status.installed ? t("settings.engine.installed") : (status.problem ?? t("settings.engine.notInstalled"));
 					setting.setDesc(`${base} ${text}`);
 				};
 				void refreshStatus();
@@ -418,15 +435,15 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				setting.addButton((button) => {
 					buttons.push(button);
 					return button
-						.setButtonText("Install / update")
+						.setButtonText(t("settings.engine.install"))
 						.setCta()
 						.onClick(async () => {
 							setBusy(true);
-							const notice = new Notice("Grammalecte: starting…", 0);
+							const notice = new Notice(`Grammalecte: ${t("settings.engine.starting")}`, 0);
 							try {
 								await installEngine(this.plugin, (message) => notice.setMessage(`Grammalecte: ${message}`));
 								this.plugin.checker.reload();
-								notice.setMessage("Grammalecte: engine installed.");
+								notice.setMessage(`Grammalecte: ${t("engine.installedNotice")}`);
 							} catch (error) {
 								notice.setMessage(`Grammalecte: ${error instanceof Error ? error.message : String(error)}`);
 							} finally {
@@ -438,12 +455,12 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				});
 				setting.addButton((button) => {
 					buttons.push(button);
-					return button.setButtonText("Remove").onClick(async () => {
+					return button.setButtonText(t("settings.engine.remove")).onClick(async () => {
 						setBusy(true);
 						try {
 							await removeEngine(this.plugin);
 							this.plugin.checker.reload();
-							new Notice("Grammalecte: engine removed.");
+							new Notice(`Grammalecte: ${t("settings.engine.removed")}`);
 						} catch (error) {
 							new Notice(`Grammalecte: ${error instanceof Error ? error.message : String(error)}`, 8000);
 						} finally {
