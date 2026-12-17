@@ -183,6 +183,7 @@ export class Checker {
 			view.dispatch({ effects: clearIssuesEffect.of(null) });
 			this.plugin.setStatus(0);
 			this.outcomes.set(view, { ok: true, truncated: false });
+			this.plugin.notifyIssuesChanged(view);
 			return false;
 		}
 		const truncated = text.length > this.settings.maxTextLength;
@@ -193,16 +194,20 @@ export class Checker {
 			if (isStale()) return false;
 			// The document may have changed while we were waiting; offsets would be stale.
 			if (view.state.doc.toString() !== text) {
-				this.outcomes.set(view, { ok: false, truncated });
+				// Not a failure: the text moved on, so the panel must read "not checked", not "failed".
+				this.outcomes.delete(view);
+				this.plugin.notifyIssuesChanged(view);
 				return true;
 			}
 			view.dispatch({ effects: setIssuesEffect.of(issues) });
 			this.plugin.setStatus(issues.length, truncated);
 			this.outcomes.set(view, { ok: true, truncated });
+			this.plugin.notifyIssuesChanged(view);
 		} catch (error) {
 			if (!isStale()) {
 				this.outcomes.set(view, { ok: false, truncated });
 				this.reportError(error, notifyErrors);
+				this.plugin.notifyIssuesChanged(view);
 			}
 		}
 		return false;
@@ -227,7 +232,10 @@ export class Checker {
 			queued?.resolve(Promise.resolve());
 		}
 		view.dispatch({ effects: clearIssuesEffect.of(null) });
+		// Cleared highlights are not a check that found nothing: the panel must say "not checked".
+		this.outcomes.delete(view);
 		this.plugin.setStatus(null);
+		this.plugin.notifyIssuesChanged(view);
 	}
 
 	async suggest(word: string): Promise<string[]> {

@@ -65,6 +65,7 @@ function fakePlugin(overrides: Record<string, unknown> = {}) {
 			...overrides,
 		},
 		setStatus: vi.fn(),
+		notifyIssuesChanged: vi.fn(),
 	};
 }
 
@@ -286,6 +287,8 @@ describe("Checker.checkView stale results", () => {
 
 		expect(view.dispatch).not.toHaveBeenCalled();
 		expect(plugin.setStatus).toHaveBeenLastCalledWith(null);
+		// A dropped result is not a failure: there is simply no outcome for the new text.
+		expect(checker.lastOutcome(view as never)).toBeUndefined();
 		// The debounced check scheduled by the editor handles the new text.
 		expect(calls).toHaveLength(1);
 	});
@@ -316,6 +319,34 @@ describe("Checker.checkView stale results", () => {
 });
 
 describe("Checker.lastOutcome", () => {
+	it("is up to date when the plugin is told the issues changed", async () => {
+		const { provider, calls } = controlledProvider();
+		createProvider.mockReturnValue(provider);
+		const plugin = fakePlugin();
+		const checker = new Checker(plugin as never);
+		const view = fakeView("a");
+		const seen: unknown[] = [];
+		plugin.notifyIssuesChanged.mockImplementation(() => seen.push(checker.lastOutcome(view as never)));
+		const done = checker.checkView(view as never);
+		await flush();
+		calls[0]!.result.resolve([]);
+		await done;
+		expect(seen).toEqual([{ ok: true, truncated: false }]);
+	});
+
+	it("forgets the outcome when the highlights are cleared", async () => {
+		const { provider, calls } = controlledProvider();
+		createProvider.mockReturnValue(provider);
+		const checker = new Checker(fakePlugin() as never);
+		const view = fakeView("a");
+		const done = checker.checkView(view as never);
+		await flush();
+		calls[0]!.result.resolve([]);
+		await done;
+		checker.clearView(view as never);
+		expect(checker.lastOutcome(view as never)).toBeUndefined();
+	});
+
 	it("is ok after a check that painted its result", async () => {
 		const { provider, calls } = controlledProvider();
 		createProvider.mockReturnValue(provider);
@@ -354,7 +385,7 @@ describe("Checker.lastOutcome", () => {
 		expect(checker.lastOutcome(view as never)).toBeUndefined();
 	});
 
-	it("is not ok when the document changed during the check", async () => {
+	it("has no outcome when the document changed during the check", async () => {
 		const { provider, calls } = controlledProvider();
 		createProvider.mockReturnValue(provider);
 		const checker = new Checker(fakePlugin({ checkAsYouType: true }) as never);
@@ -364,7 +395,7 @@ describe("Checker.lastOutcome", () => {
 		view.text = "ab";
 		calls[0]!.result.resolve([issue({})]);
 		await done;
-		expect(checker.lastOutcome(view as never)?.ok).toBe(false);
+		expect(checker.lastOutcome(view as never)).toBeUndefined();
 		expect(view.dispatch).not.toHaveBeenCalled();
 	});
 

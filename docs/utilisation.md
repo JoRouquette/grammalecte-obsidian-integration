@@ -90,6 +90,7 @@ pas une frontière de sécurité.
   - Au clavier, sur la carte : les chiffres 1 à 9 appliquent la suggestion correspondante, une lettre lance l'action qui la porte (`R` corriger la règle, `T` corriger le type, `D` dictionnaire, `I` ignorer la règle, `L` en savoir plus), les flèches déplacent la sélection, Entrée valide et Échap ferme. Le réglage **Keyboard shortcuts** les désactive.
 - Quand la note contient plusieurs fautes de la même règle ou du même type, le menu propose aussi **Fix the N occurrences of this rule** et **Fix all N issues of type …** (voir [Corriger plusieurs fautes d'un coup](#corriger-plusieurs-fautes-dun-coup)).
 - L'icône du ruban (✓) vérifie la note courante à la demande.
+- Le **panneau des erreurs** (commande *Show the issues panel*) liste dans la barre latérale droite toutes les fautes de la note courante, dans l'ordre du document, avec leur ligne et le texte qui les entoure. On filtre par grammaire ou orthographe, un clic sur une entrée sélectionne le texte fautif dans la note, et le bouton d'une faute de grammaire applique sa première suggestion (pour une faute d'orthographe, cliquez le mot dans la note pour obtenir ses suggestions). La liste suit la note en cours d'édition et se met à jour après chaque vérification.
 - La barre d'état indique le nombre de fautes de la note, `no issue`, ou `error`. Survolez-la pour connaître la raison.
 - Si la note change pendant qu'une vérification est en cours, le résultat est abandonné plutôt qu'appliqué à des positions périmées.
 
@@ -112,6 +113,7 @@ Une faute dont la plage recouvre du texte ignoré (lien, code en ligne, note de 
 | **Check the current note** | Lance une vérification tout de suite et signale aussitôt les erreurs de connexion |
 | **Clear highlights** | Retire les soulignements de la note courante |
 | **Toggle checking as you type** | Bascule entre vérification pendant la frappe et vérification à la demande |
+| **Show the issues panel** | Ouvre le panneau latéral qui liste les fautes de la note courante |
 | **Fix typography in the note** | Revérifie la note, puis corrige toutes les fautes des familles cochées dans les réglages |
 | **Fix typography in the selection** | Idem, limité au texte sélectionné |
 | **Fix every issue in the note (asks first)** | Corrige les fautes de toutes les familles, après avoir listé leur nombre par règle et demandé confirmation ; les fautes à plusieurs suggestions suivent le réglage « Several suggestions » |

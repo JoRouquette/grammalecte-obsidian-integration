@@ -1,0 +1,305 @@
+import { ItemView, Notice, Platform, setIcon, type WorkspaceLeaf } from "obsidian";
+import { EditorView } from "@codemirror/view";
+import type GrammalectePlugin from "../main";
+import { applyIssueReplacement } from "../editor/apply";
+import { allIssues } from "../editor/extension";
+import { debounce } from "../debounce";
+import { t, type TranslationKey } from "../i18n";
+import type { Issue } from "../types";
+import {
+	MAX_VISIBLE_ENTRIES,
+	PANEL_FILTERS,
+	buildEntries,
+	countByKind,
+	invisibleKind,
+	limitEntries,
+	showInvisibles,
+	type InvisibleKind,
+	type PanelCounts,
+	type PanelEntry,
+	type PanelFilter,
+} from "./panelLogic";
+
+export const VIEW_TYPE_ERRORS = "correcteur-grammalecte-issues";
+
+/** Pause after the last change before the list is drawn again. */
+const RENDER_DELAY_MS = 150;
+
+const FILTER_LABELS: Record<PanelFilter, TranslationKey> = {
+	all: "panel.filterAll",
+	grammar: "panel.filterGrammar",
+	spelling: "panel.filterSpelling",
+};
+
+const INVISIBLE_LABELS: Record<InvisibleKind, TranslationKey> = {
+	empty: "panel.empty_suggestion",
+	space: "panel.space",
+	nbsp: "panel.nbsp",
+	nnbsp: "panel.nnbsp",
+};
+
+/** Side panel listing the issues of the note being edited. */
+export class ErrorsView extends ItemView {
+	private filter: PanelFilter = "all";
+	private showAll = false;
+	private stopListening: (() => void) | null = null;
+	private readonly scheduleRender = debounce(() => this.render(), RENDER_DELAY_MS);
+
+	private toolbar!: HTMLElement;
+	private countEl!: HTMLElement;
+	/** Always present and read by screen readers: carries the count and the state messages. */
+	private statusEl!: HTMLElement;
+	private filterButtons = new Map<PanelFilter, HTMLButtonElement>();
+	private body!: HTMLElement;
+	/** The note the list was drawn for: a different one starts again from the top. */
+	private shownFor: EditorView | null = null;
+	private shownPath: string | null = null;
+
+	constructor(
+		leaf: WorkspaceLeaf,
+		private readonly plugin: GrammalectePlugin,
+	) {
+		super(leaf);
+	}
+
+	getViewType(): string {
+		return VIEW_TYPE_ERRORS;
+	}
+
+	getDisplayText(): string {
+		return t("panel.title");
+	}
+
+	getIcon(): string {
+		return "spell-check";
+	}
+
+	onOpen(): Promise<void> {
+		const root = this.contentEl;
+		root.empty();
+		root.addClass("grammalecte-panel");
+		// Outside the toolbar, which is hidden in the empty states: a hidden live region is never read.
+		this.statusEl = root.createDiv({ cls: "grammalecte-panel-status" });
+		this.statusEl.setAttr("role", "status");
+		this.buildToolbar(root);
+		this.body = root.createDiv({ cls: "grammalecte-panel-body" });
+		this.body.setAttr("tabindex", "-1");
+		this.stopListening = this.plugin.onIssuesChanged(() => this.scheduleRender.call());
+		this.render();
+		return Promise.resolve();
+	}
+
+	onClose(): Promise<void> {
+		this.scheduleRender.cancel();
+		this.stopListening?.();
+		this.stopListening = null;
+		return Promise.resolve();
+	}
+
+	/** The toolbar lives as long as the panel: only its texts change, so the focus stays put. */
+	private buildToolbar(root: HTMLElement): void {
+		this.toolbar = root.createDiv({ cls: "grammalecte-panel-toolbar-wrap" });
+		const bar = this.toolbar.createDiv({ cls: "grammalecte-panel-toolbar" });
+		this.countEl = bar.createDiv({ cls: "grammalecte-panel-count" });
+		const check = bar.createEl("button", { cls: "clickable-icon grammalecte-panel-check" });
+		setIcon(check, "refresh-cw");
+		check.setAttr("aria-label", t("panel.check"));
+		check.addEventListener("click", () => void this.plugin.checkActiveNote());
+
+		const tabs = this.toolbar.createDiv({ cls: "grammalecte-panel-filters" });
+		tabs.setAttr("role", "group");
+		tabs.setAttr("aria-label", t("panel.filters"));
+		for (const filter of PANEL_FILTERS) {
+			const button = tabs.createEl("button", { cls: "grammalecte-panel-filter" });
+			button.addEventListener("click", () => {
+				this.filter = filter;
+				this.showAll = false;
+				this.render();
+			});
+			this.filterButtons.set(filter, button);
+		}
+	}
+
+	private updateToolbar(counts: PanelCounts): void {
+		const total = counts.all === 1 ? t("panel.countOne") : t("panel.count", { count: counts.all });
+		if (this.countEl.getText() !== total) this.countEl.setText(total);
+		this.announce(total);
+		for (const filter of PANEL_FILTERS) {
+			const button = this.filterButtons.get(filter);
+			if (!button) continue;
+			button.setText(`${t(FILTER_LABELS[filter])} (${counts[filter]})`);
+			const selected = this.filter === filter;
+			button.toggleClass("is-active", selected);
+			button.setAttr("aria-pressed", String(selected));
+		}
+	}
+
+	/** Writes to the screen-reader region only when the text changes, so a redraw stays silent. */
+	private announce(text: string): void {
+		if (this.statusEl.getText() !== text) this.statusEl.setText(text);
+	}
+
+	/**
+	 * Draws the panel again from the issues the editor holds now.
+	 * `focusIndex` puts the focus back on that entry (or the nearest one) after the redraw.
+	 */
+	render(focusIndex?: number): void {
+		// A redraw destroys the focused element: keep the focus on the same row (or the nearest) by itself.
+		let keep = focusIndex;
+		const active = this.body.ownerDocument.activeElement;
+		if (keep === undefined && active && this.body.contains(active)) {
+			const row = active.closest(".grammalecte-panel-item");
+			if (row) keep = Array.from(this.body.querySelectorAll(".grammalecte-panel-item")).indexOf(row);
+		}
+		this.renderBody();
+		if (keep === undefined || keep < 0) return;
+		const targets = this.body.querySelectorAll<HTMLElement>(".grammalecte-panel-go");
+		const target = targets[Math.min(keep, targets.length - 1)];
+		(target ?? this.body).focus();
+	}
+
+	private renderBody(): void {
+		this.body.empty();
+		const view = this.plugin.panelEditorView();
+		if (!view) {
+			this.toolbar.hide();
+			this.shownFor = null;
+			this.announce(t("panel.noNote"));
+			this.body.createDiv({ cls: "grammalecte-panel-message", text: t("panel.noNote") });
+			return;
+		}
+		const path = this.plugin.panelFilePath();
+		if (view !== this.shownFor || path !== this.shownPath) {
+			this.shownFor = view;
+			this.shownPath = path;
+			this.filter = "all";
+			this.showAll = false;
+		}
+
+		const issues = allIssues(view);
+		const outcome = this.plugin.checker.lastOutcome(view);
+		if (issues.length === 0) {
+			// Nothing to list: say why, and offer the check, instead of a bar of zeros.
+			this.toolbar.hide();
+			const cleanKey = outcome?.truncated ? "panel.emptyPartial" : "panel.empty";
+			const text = outcome?.ok ? cleanKey : outcome ? "panel.failed" : "panel.notChecked";
+			this.announce(t(text));
+			this.body.createDiv({ cls: "grammalecte-panel-message", text: t(text) });
+			if (!outcome?.ok) this.checkButton(this.body);
+			return;
+		}
+
+		this.toolbar.show();
+		this.updateToolbar(countByKind(issues));
+		// The list may come from an earlier check: say when the last one failed or covered only part of the note.
+		if (outcome?.ok === false) this.body.createDiv({ cls: "grammalecte-panel-notice", text: t("panel.failed") });
+		if (outcome?.truncated) this.body.createDiv({ cls: "grammalecte-panel-notice", text: t("panel.partial") });
+
+		const entries = buildEntries(issues, this.filter, (pos) => {
+			const line = view.state.doc.lineAt(pos);
+			return { number: line.number, from: line.from, text: line.text };
+		});
+		if (entries.length === 0) {
+			this.body.createDiv({ cls: "grammalecte-panel-message", text: t("panel.nothingForFilter") });
+			return;
+		}
+		const { shown, hidden } = limitEntries(entries, MAX_VISIBLE_ENTRIES, this.showAll);
+		const list = this.body.createDiv({ cls: "grammalecte-panel-list" });
+		list.setAttr("role", "list");
+		shown.forEach((entry, index) => this.renderEntry(list, view, entry, index));
+		if (hidden > 0) {
+			const more = this.body.createDiv({ cls: "grammalecte-panel-notice" });
+			more.createSpan({ text: (hidden === 1 ? t("panel.moreOne") : t("panel.more", { count: hidden })) + " " });
+			const button = more.createEl("button", { text: t("panel.showAll") });
+			button.addEventListener("click", () => {
+				this.showAll = true;
+				this.render(MAX_VISIBLE_ENTRIES);
+			});
+		}
+	}
+
+	private checkButton(parent: HTMLElement): void {
+		const button = parent.createEl("button", { cls: "mod-cta grammalecte-panel-check-label", text: t("panel.check") });
+		button.addEventListener("click", () => void this.plugin.checkActiveNote());
+	}
+
+	private renderEntry(list: HTMLElement, view: EditorView, entry: PanelEntry, index: number): void {
+		const { issue, excerpt } = entry;
+		const row = list.createDiv({ cls: `grammalecte-panel-item grammalecte-panel-item-${issue.kind}` });
+		row.setAttr("role", "listitem");
+
+		// The area that goes to the fault and the fix button are siblings: neither holds the other.
+		const go = row.createDiv({ cls: "grammalecte-panel-go" });
+		go.setAttr("role", "button");
+		go.setAttr("tabindex", "0");
+		const kind = t(issue.kind === "spelling" ? "panel.kindSpelling" : "panel.kindGrammar");
+		// A role=button hides its children from screen readers: the name must carry the explanation too.
+		const wordKind = invisibleKind(issue.word);
+		const spoken = wordKind ? t(INVISIBLE_LABELS[wordKind]) : issue.word;
+		const explanation = issue.kind === "spelling" ? t("panel.unknownWord", { word: spoken }) : issue.message;
+		go.setAttr("aria-label", `${t("panel.show", { line: entry.line, kind, text: spoken })}. ${explanation}`);
+
+		const head = go.createDiv({ cls: "grammalecte-panel-item-head" });
+		head.createSpan({ cls: "grammalecte-panel-badge", text: kind });
+		head.createSpan({ cls: "grammalecte-panel-line", text: t("panel.line", { line: entry.line }) });
+
+		const context = go.createDiv({ cls: "grammalecte-panel-excerpt" });
+		context.createSpan({ text: excerpt.before });
+		context.createEl("mark", { cls: `grammalecte-panel-match is-${issue.kind}`, text: showInvisibles(excerpt.match) });
+		context.createSpan({ text: excerpt.after });
+
+		go.createDiv({
+			cls: "grammalecte-panel-message-text",
+			text: issue.kind === "spelling" ? t("panel.unknownWord", { word: issue.word }) : issue.message,
+		});
+
+		const suggestion = issue.suggestions[0];
+		if (suggestion !== undefined) {
+			const invisible = invisibleKind(suggestion);
+			const label = invisible ? t(INVISIBLE_LABELS[invisible]) : suggestion;
+			const fix = row.createEl("button", { cls: "grammalecte-panel-fix", text: label });
+			if (invisible) fix.addClass("is-invisible");
+			fix.setAttr("aria-label", t("panel.fix", { suggestion: label }));
+			fix.addEventListener("click", () => this.fix(view, issue, suggestion, index));
+		}
+
+		const reveal = () => this.reveal(view, issue, index);
+		go.addEventListener("click", reveal);
+		go.addEventListener("keydown", (event) => {
+			if (event.key === "Enter" || event.key === " ") {
+				event.preventDefault();
+				reveal();
+			}
+		});
+	}
+
+	/** Selects the faulty text in the note and brings it into view. */
+	private reveal(view: EditorView, issue: Issue, index: number): void {
+		const length = view.state.doc.length;
+		const stale =
+			issue.from < 0 ||
+			issue.to > length ||
+			issue.from >= issue.to ||
+			view.state.sliceDoc(issue.from, issue.to) !== issue.word;
+		if (stale) {
+			new Notice(t("menu.staleSuggestion"));
+			this.render(index);
+			return;
+		}
+		this.plugin.activateEditor(view);
+		view.dispatch({
+			selection: { anchor: issue.from, head: issue.to },
+			effects: EditorView.scrollIntoView(issue.from, { y: "center" }),
+		});
+		view.focus();
+		// On a phone the sidebar covers the note: close it so the selection can be seen.
+		if (Platform.isMobile) this.app.workspace.rightSplit.collapse();
+	}
+
+	private fix(view: EditorView, issue: Issue, replacement: string, index: number): void {
+		const result = applyIssueReplacement(view, issue, replacement);
+		if (result === "stale") new Notice(t("menu.staleSuggestion"));
+		else if (result === "unsafe") new Notice(t("menu.unsafeSuggestion"));
+		this.render(index);
+	}
+}

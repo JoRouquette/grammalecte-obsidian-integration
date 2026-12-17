@@ -4,6 +4,7 @@ import { Checker } from "./checker";
 import { checkAndFix, type BulkScope } from "./editor/bulkCommands";
 import { closeIssueCard } from "./editor/card";
 import { createCheckerExtension } from "./editor/extension";
+import { ErrorsView, VIEW_TYPE_ERRORS } from "./panel/view";
 import { debounce } from "./debounce";
 import { resolveLocale, setLocale, t } from "./i18n";
 import { createDefaultSettings, sanitizeSettings, type GrammalecteSettings } from "./settings";
@@ -17,6 +18,9 @@ export default class GrammalectePlugin extends Plugin {
 	checker!: Checker;
 	private readonly refreshEditors = debounce(() => this.refreshOpenEditors(), REFRESH_DELAY_MS);
 	private statusBar: HTMLElement | null = null;
+	private readonly issueListeners = new Set<(view: EditorView | null) => void>();
+	private readonly viewPaths = new WeakMap<EditorView, string>();
+	private lastMarkdownView: MarkdownView | null = null;
 	private status: { count: number | null; truncated: boolean; error?: string; checking: boolean } = {
 		count: null,
 		truncated: false,
@@ -32,7 +36,30 @@ export default class GrammalectePlugin extends Plugin {
 		this.statusBar.addClass("grammalecte-status");
 		this.setStatus(null);
 
+		this.registerView(VIEW_TYPE_ERRORS, (leaf) => new ErrorsView(leaf, this));
+		this.registerEvent(
+			this.app.workspace.on("active-leaf-change", (leaf) => {
+				// Focusing the panel itself, or any other pane, does not change the note it describes.
+				if (!(leaf?.view instanceof MarkdownView)) return;
+				this.lastMarkdownView = leaf.view;
+				this.notifyIssuesChanged(null);
+			}),
+		);
+		// Opening another file in the same pane replaces the note without changing the active pane.
+		this.registerEvent(
+			this.app.workspace.on("file-open", () => this.notifyIssuesChanged(null)),
+		);
+		this.app.workspace.onLayoutReady(() => {
+			this.lastMarkdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
+			this.notifyIssuesChanged(null);
+		});
+
 		this.addRibbonIcon("spell-check", t("commands.ribbon"), () => void this.checkActiveNote());
+		this.addCommand({
+			id: "open-panel",
+			name: t("commands.openPanel"),
+			callback: () => void this.openPanel(),
+		});
 
 		this.addCommand({
 			id: "check-note",
@@ -96,13 +123,98 @@ export default class GrammalectePlugin extends Plugin {
 		});
 	}
 
+	/** Shows the issues panel in the right sidebar, creating it the first time. */
+	async openPanel(): Promise<void> {
+		const { workspace } = this.app;
+		let leaf = workspace.getLeavesOfType(VIEW_TYPE_ERRORS)[0] ?? null;
+		if (!leaf) {
+			leaf = workspace.getRightLeaf(false);
+			if (!leaf) return;
+			await leaf.setViewState({ type: VIEW_TYPE_ERRORS, active: true });
+		}
+		// The panel may have been dragged to the left sidebar: open the one that holds it.
+		const root = leaf.getRoot();
+		if (root === workspace.leftSplit && workspace.leftSplit.collapsed) workspace.leftSplit.expand();
+		if (root === workspace.rightSplit && workspace.rightSplit.collapsed) workspace.rightSplit.expand();
+		workspace.setActiveLeaf(leaf, { focus: true });
+	}
+
+	/** Calls `listener` whenever the issues of an editor change, or the focused note does. Returns a way to stop. */
+	onIssuesChanged(listener: (view: EditorView | null) => void): () => void {
+		this.issueListeners.add(listener);
+		return () => this.issueListeners.delete(listener);
+	}
+
+	/** `view` is the editor whose issues changed, or null when only the focused note changed. */
+	notifyIssuesChanged(view: EditorView | null): void {
+		this.forgetOutcomeIfFileChanged(view ?? this.panelEditorView());
+		for (const listener of this.issueListeners) {
+			// One failing listener must not turn a good check into an error, nor starve the others.
+			try {
+				listener(view);
+			} catch (error) {
+				console.error("Grammalecte: issues listener failed", error);
+			}
+		}
+	}
+
+	/** Makes the pane that holds `view` the active one, so the cursor and the commands follow. */
+	activateEditor(view: EditorView): void {
+		const leaf = this.app.workspace
+			.getLeavesOfType("markdown")
+			.find((candidate) => candidate.view instanceof MarkdownView && editorViewOf(candidate.view) === view);
+		if (leaf) this.app.workspace.setActiveLeaf(leaf, { focus: true });
+	}
+
+	/**
+	 * The editor the panel describes: the focused note, or else the last one that was.
+	 * Clicking the panel moves the focus away from the note, hence the memory.
+	 */
+	panelEditorView(): EditorView | null {
+		const active = this.activeEditorView();
+		if (active) return active;
+		const leaves = this.app.workspace.getLeavesOfType("markdown");
+		const last = this.lastMarkdownView;
+		if (last && leaves.some((leaf) => leaf.view === last)) return editorViewOf(last);
+		// The remembered note was closed: describe another open one rather than none.
+		this.lastMarkdownView = null;
+		const other = leaves.find((leaf) => leaf.view instanceof MarkdownView)?.view;
+		return other instanceof MarkdownView ? editorViewOf(other) : null;
+	}
+
+	/** Path of the note the panel describes, so a pane that opens another file starts afresh. */
+	panelFilePath(): string | null {
+		const view = this.panelEditorView();
+		return view ? this.filePathOf(view) : null;
+	}
+
+	private filePathOf(view: EditorView): string {
+		const leaf = this.app.workspace
+			.getLeavesOfType("markdown")
+			.find((candidate) => candidate.view instanceof MarkdownView && editorViewOf(candidate.view) === view);
+		return leaf?.view instanceof MarkdownView ? (leaf.view.file?.path ?? "") : "";
+	}
+
+	/**
+	 * A pane may keep its editor when it opens another file: the outcome of the previous note must not
+	 * describe the new one. Switching tabs keeps the path, so it leaves the outcome alone.
+	 */
+	private forgetOutcomeIfFileChanged(view: EditorView | null): void {
+		if (!view) return;
+		const path = this.filePathOf(view);
+		const previous = this.viewPaths.get(view);
+		this.viewPaths.set(view, path);
+		if (previous !== undefined && previous !== path) this.checker.forgetOutcome(view);
+	}
+
 	activeEditorView(): EditorView | null {
 		const markdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
 		return markdownView ? editorViewOf(markdownView) : null;
 	}
 
 	async checkActiveNote(): Promise<void> {
-		const view = this.activeEditorView();
+		// From the panel the note is no longer focused: fall back to the one it describes.
+		const view = this.panelEditorView();
 		if (!view) {
 			new Notice(`Grammalecte: ${t("notices.openNoteFirst")}`);
 			return;
