@@ -110,6 +110,11 @@ trade.
   **Fix all N issues of type …** when the note holds several, see
   [Fixing many issues at once](#fixing-many-issues-at-once).
 - The ribbon icon (✓) checks the current note on demand.
+- The **issues panel** (command *Show the issues panel*) lists every issue of the current note in the right
+  sidebar, in document order, with its line and the text around it. Filter by grammar or spelling, click an
+  entry to select the faulty text in the note, or apply the first suggestion of a grammar issue with the button on the entry (for a spelling issue, click
+  the word in the note to get its suggestions).
+  The list follows the note you are editing and refreshes after each check.
 - The status bar shows the issue count for the current note, `no issue`, or
   `error` — hover it for the reason.
 
@@ -120,6 +125,7 @@ trade.
 | **Check the current note** | Runs a check now, and reports connection errors immediately |
 | **Clear highlights** | Removes the underlines from the current note |
 | **Toggle checking as you type** | Switches between live and on-demand checking |
+| **Show the issues panel** | Opens the side panel listing the issues of the current note |
 | **Fix typography in the note** | Checks again, then fixes every issue of the families ticked in the settings |
 | **Fix typography in the selection** | The same, limited to the selected text |
 | **Fix every issue in the note (asks first)** | Fixes issues of any family, after listing how many there are for each rule; issues with several suggestions follow the "Several suggestions" setting |

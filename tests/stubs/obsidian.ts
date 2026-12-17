@@ -207,6 +207,7 @@ export class Plugin {
 	}
 	addSettingTab(): void {}
 	registerEvent(): void {}
+	registerView(): void {}
 }
 
 export class PluginSettingTab {
@@ -218,6 +219,13 @@ export class PluginSettingTab {
 }
 
 export class MarkdownView {}
+
+export class ItemView {
+	contentEl: unknown = {};
+	constructor(public leaf: unknown = {}) {}
+}
+
+export function setIcon(): void {}
 
 export class Modal {
 	contentEl = { empty: vi.fn(), createEl: vi.fn() };

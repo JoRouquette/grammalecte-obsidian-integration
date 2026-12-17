@@ -82,6 +82,8 @@ function checkerViewPlugin(plugin: GrammalectePlugin) {
 
 			update(update: ViewUpdate): void {
 				if (!update.docChanged) return;
+				// The panel redraws itself later (debounced): it only schedules here.
+				plugin.notifyIssuesChanged(this.view);
 				if (!plugin.settings.checkAsYouType) return;
 				this.schedule(plugin.settings.debounceMs);
 			}
