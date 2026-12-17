@@ -1,3 +1,9 @@
+## [1.6.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.5.0...1.6.0) (2026-12-17)
+
+### Features
+
+* **ui:** reorganise the settings and edit exception lists as lists ([e5e1e23](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/e5e1e23d92ab3c3dc4d5b27914798b0bc697e821))
+
 ## [1.5.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.4.0...1.5.0) (2026-12-17)
 
 ### Features
