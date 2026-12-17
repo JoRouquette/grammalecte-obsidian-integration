@@ -1,3 +1,9 @@
+## [1.1.2](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.1.1...1.1.2) (2026-12-17)
+
+### Bug Fixes
+
+* tune the wavy underline per theme and document its colours ([632f52e](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/632f52e18af128b3f3bca86bc62a48aebf01a286))
+
 ## [1.1.1](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.1.0...1.1.1) (2026-12-17)
 
 ### Bug Fixes
