@@ -1,3 +1,9 @@
+## [1.3.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.2.0...1.3.0) (2026-12-17)
+
+### Features
+
+* add a correction card with keyboard shortcuts ([37c8c8b](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/37c8c8b3abca9e4f11645bd6a30c38be663c9675))
+
 ## [1.2.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.1.2...1.2.0) (2026-12-17)
 
 ### Features
