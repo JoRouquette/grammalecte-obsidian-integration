@@ -1,18 +1,30 @@
+/*
+ * The wavy underline is a background image: the CSS underline decoration
+ * properties are only partially supported by Obsidian 1.4.5.
+ * A data URI cannot read a theme variable, so each colour is baked into its own
+ * image. To change a colour, override one of the three variables below in a CSS
+ * snippet, with any url(...) of a 6px by 4px wave.
+ */
+body {
+	--grammalecte-wave-default: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%238b5cf6'/%3E%3C/svg%3E");
+	--grammalecte-wave-grammar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%233b82f6'/%3E%3C/svg%3E");
+	--grammalecte-wave-spelling: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%23e5484d'/%3E%3C/svg%3E");
+}
+
 .grammalecte-issue {
-	text-decoration-line: underline;
-	text-decoration-style: wavy;
-	text-decoration-color: var(--text-accent);
-	text-decoration-skip-ink: none;
-	text-underline-offset: 0.2em;
+	background-image: var(--grammalecte-wave-default);
+	background-repeat: repeat-x;
+	background-position: left bottom;
+	background-size: 6px 4px;
 	cursor: pointer;
 }
 
 .grammalecte-issue-grammar {
-	text-decoration-color: var(--color-blue);
+	background-image: var(--grammalecte-wave-grammar);
 }
 
 .grammalecte-issue-spelling {
-	text-decoration-color: var(--color-red);
+	background-image: var(--grammalecte-wave-spelling);
 }
 
 .grammalecte-status {
