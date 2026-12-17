@@ -1,3 +1,13 @@
+## [1.5.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.4.0...1.5.0) (2026-12-17)
+
+### Features
+
+* **ui:** clickable status bar and per-kind underline shape ([987937e](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/987937e4a88e3790d257d97cbac3586c2287f746))
+
+### Bug Fixes
+
+* **ui:** drop clip-path from the panel status region ([dabf205](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/dabf205dde4aeaa3579e4147d3f320471e557037))
+
 ## [1.4.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.3.0...1.4.0) (2026-12-17)
 
 ### Features
