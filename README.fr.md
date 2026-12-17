@@ -55,7 +55,7 @@ moteur est dans [docs/utilisation.md](docs/utilisation.md#réseau-et-confidentia
 
 ## Documentation
 
-- [Utilisation](docs/utilisation.md) : moteurs, commandes, réglages.
+- [Utilisation](docs/utilisation.md) : moteurs, commandes, réglages, couleurs des soulignements.
 - [Architecture](docs/architecture.md) : fonctionnement interne, moteur intégré, masquage du Markdown.
 - [Développement](docs/developpement.md) : outils, tests, conventions.
 - [Publication](docs/publication.md) : versions SemVer et workflows de release.

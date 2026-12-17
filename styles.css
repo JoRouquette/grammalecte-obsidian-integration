@@ -2,20 +2,28 @@
  * The wavy underline is a background image: the CSS underline decoration
  * properties are only partially supported by Obsidian 1.4.5.
  * A data URI cannot read a theme variable, so each colour is baked into its own
- * image. To change a colour, override one of the three variables below in a CSS
- * snippet, with any url(...) of a 6px by 4px wave.
+ * image, with one set of colours per theme. To change a colour, override one of
+ * the three variables below in a CSS snippet, with any url(...) of a wave drawn
+ * on a 6 by 4 grid. A snippet selector such as body.theme-dark wins over the
+ * plain theme selectors used here.
  */
-body {
-	--grammalecte-wave-default: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%238b5cf6'/%3E%3C/svg%3E");
-	--grammalecte-wave-grammar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%233b82f6'/%3E%3C/svg%3E");
-	--grammalecte-wave-spelling: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%23e5484d'/%3E%3C/svg%3E");
+.theme-light {
+	--grammalecte-wave-default: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4' viewBox='0 0 6 4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%238b5cf6'/%3E%3C/svg%3E");
+	--grammalecte-wave-grammar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4' viewBox='0 0 6 4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%233b82f6'/%3E%3C/svg%3E");
+	--grammalecte-wave-spelling: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4' viewBox='0 0 6 4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%23e5484d'/%3E%3C/svg%3E");
+}
+
+.theme-dark {
+	--grammalecte-wave-default: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4' viewBox='0 0 6 4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%23a78bfa'/%3E%3C/svg%3E");
+	--grammalecte-wave-grammar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4' viewBox='0 0 6 4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%2360a5fa'/%3E%3C/svg%3E");
+	--grammalecte-wave-spelling: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4' viewBox='0 0 6 4'%3E%3Cpath d='M0 2Q1.5 0 3 2T6 2' fill='none' stroke='%23f87171'/%3E%3C/svg%3E");
 }
 
 .grammalecte-issue {
 	background-image: var(--grammalecte-wave-default);
 	background-repeat: repeat-x;
 	background-position: left bottom;
-	background-size: 6px 4px;
+	background-size: 0.375em 0.25em;
 	cursor: pointer;
 }
 
