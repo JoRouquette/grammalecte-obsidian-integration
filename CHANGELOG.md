@@ -1,3 +1,9 @@
+## [1.2.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.1.2...1.2.0) (2026-12-17)
+
+### Features
+
+* add French and English interface language ([1e0d0f3](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/1e0d0f3cba3bb65dc6d00d4aa0613d6a27ef0aeb))
+
 ## [1.1.2](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.1.1...1.1.2) (2026-12-17)
 
 ### Bug Fixes

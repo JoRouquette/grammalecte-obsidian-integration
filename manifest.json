@@ -1,7 +1,7 @@
 {
 	"id": "correcteur-grammalecte",
 	"name": "Correcteur Grammalecte",
-	"version": "1.1.2",
+	"version": "1.2.0",
 	"minAppVersion": "1.4.0",
 	"description": "French grammar and spell checking with Grammalecte, using a local server, a remote server, or a fully offline engine.",
 	"author": "Jonathan Rouquette",
