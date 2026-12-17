@@ -259,11 +259,13 @@ body.grammalecte-spelling-solid .grammalecte-issue-spelling {
 }
 
 .grammalecte-panel-status {
+	/* Read by screen readers, not seen: no clip-path, which Obsidian 1.4.5 only partly supports. */
 	position: absolute;
 	width: 1px;
 	height: 1px;
 	overflow: hidden;
-	clip-path: inset(50%);
+	opacity: 0;
+	pointer-events: none;
 	white-space: nowrap;
 }
 
