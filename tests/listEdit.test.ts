@@ -14,19 +14,32 @@ describe("parseEntries", () => {
 describe("addEntries", () => {
 	it("appends new entries and reports the ones already there", () => {
 		const values = ["alpha"];
-		expect(addEntries(values, "beta, alpha\nbeta")).toEqual({ added: ["beta"], duplicates: ["alpha", "beta"] });
+		expect(addEntries(values, "beta, alpha\nbeta")).toEqual({ added: ["beta"], duplicates: ["alpha", "beta"], rejected: [] });
 		expect(values).toEqual(["alpha", "beta"]);
 	});
 
 	it("does nothing for blank input", () => {
 		const values = ["alpha"];
-		expect(addEntries(values, "   ")).toEqual({ added: [], duplicates: [] });
+		expect(addEntries(values, "   ")).toEqual({ added: [], duplicates: [], rejected: [] });
 		expect(values).toEqual(["alpha"]);
 	});
 
 	it("is case sensitive: a rule id or a proper noun is not the same as its lower-case form", () => {
 		const values = ["Paris"];
 		expect(addEntries(values, "paris").added).toEqual(["paris"]);
+	});
+});
+
+describe("line-only entries", () => {
+	it("keeps commas and semicolons inside an entry", () => {
+		expect(parseEntries("a{1,3}; b\nc", { lineOnly: true })).toEqual(["a{1,3}; b", "c"]);
+	});
+
+	it("refuses the entries that are not accepted, once each", () => {
+		const values: string[] = [];
+		const result = addEntries(values, "ok\nbad\nbad\nok2", { lineOnly: true, accept: (entry) => entry !== "bad" });
+		expect(result).toEqual({ added: ["ok", "ok2"], duplicates: [], rejected: ["bad"] });
+		expect(values).toEqual(["ok", "ok2"]);
 	});
 });
 

@@ -16,6 +16,8 @@ function plugin(overrides: Record<string, unknown> = {}) {
 	return {
 		settings: {
 			ignoreMarkdownSyntax: true,
+			ignorePhonetics: false,
+			ignoredPatterns: [],
 			checkGrammar: true,
 			checkSpelling: true,
 			gcOptions: {},

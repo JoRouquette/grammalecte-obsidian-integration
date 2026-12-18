@@ -55,6 +55,8 @@ function fakePlugin(overrides: Record<string, unknown> = {}) {
 	return {
 		settings: {
 			ignoreMarkdownSyntax: false,
+			ignorePhonetics: false,
+			ignoredPatterns: [],
 			checkGrammar: true,
 			checkSpelling: true,
 			checkAsYouType: false,
@@ -415,5 +417,40 @@ describe("Checker.lastOutcome", () => {
 		oldCalls[0]!.result.reject(new Error("unloaded"));
 		await flush();
 		expect(checker.lastOutcome(view as never)?.ok).toBe(true);
+	});
+});
+
+describe("Checker phonetic and pattern masking", () => {
+	const text = "La prononciation /likɔtʃe/ est faute ici";
+	const transcription = text.indexOf("/likɔtʃe/");
+	const word = text.indexOf("ici");
+
+	function provide() {
+		createProvider.mockReturnValue({
+			check: () =>
+				Promise.resolve([
+					issue({ from: transcription + 1, to: transcription + 8, ruleId: "in-transcription" }),
+					issue({ from: word, to: word + 3, ruleId: "outside" }),
+				]),
+			unload: vi.fn(),
+		});
+	}
+
+	it("drops an issue inside a phonetic transcription when the setting is on", async () => {
+		provide();
+		const checker = new Checker(fakePlugin({ ignorePhonetics: true }) as never);
+		expect((await checker.check(text)).map((i) => i.ruleId)).toEqual(["outside"]);
+	});
+
+	it("keeps it when the setting is off", async () => {
+		provide();
+		const checker = new Checker(fakePlugin({ ignorePhonetics: false }) as never);
+		expect((await checker.check(text)).map((i) => i.ruleId)).toEqual(["in-transcription", "outside"]);
+	});
+
+	it("drops an issue covered by a user pattern", async () => {
+		provide();
+		const checker = new Checker(fakePlugin({ ignoredPatterns: ["ici"] }) as never);
+		expect((await checker.check(text)).map((i) => i.ruleId)).toEqual(["in-transcription"]);
 	});
 });

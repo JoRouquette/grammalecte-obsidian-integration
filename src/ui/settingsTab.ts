@@ -1,6 +1,7 @@
 import {
 	App,
 	Notice,
+	Platform,
 	PluginSettingTab,
 	Setting,
 	setIcon,
@@ -21,11 +22,12 @@ import {
 	type UnderlineStyle,
 } from "../settings";
 import { checkServerUrl } from "../url";
-import { addEntries, removeEntry, sortedEntries } from "./listEdit";
+import { isValidPattern } from "../markdown";
+import { addEntries, removeEntry, sortedEntries, type AddOptions, type AddResult } from "./listEdit";
 import { engineStatus, installEngine, removeEngine } from "../engine/installer";
 
 type ServerKey = "localServerUrl" | "remoteServerUrl";
-type ToggleKey = "checkAsYouType" | "checkGrammar" | "checkSpelling" | "ignoreMarkdownSyntax" | "cardShortcuts";
+type ToggleKey = "checkAsYouType" | "checkGrammar" | "checkSpelling" | "ignoreMarkdownSyntax" | "ignorePhonetics" | "cardShortcuts";
 
 /** One row of the tab, described once and shown by both rendering paths. */
 interface Row {
@@ -80,7 +82,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				new Notice(`Grammalecte: ${error instanceof Error ? error.message : String(error)}`, 8000);
 			});
 		}
-		for (const add of this.pendingAdds.values()) add();
+		this.flushPending();
 		this.generation += 1;
 		this.serverStatus.clear();
 		this.resetState();
@@ -160,8 +162,15 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		this.pendingAdds.clear();
 	}
 
+	/** Adds what was typed in the list fields and not added yet, so a redraw of the tab does not lose it. */
+	private flushPending(): void {
+		// The rows may survive a redraw, so the registry is kept: an add with nothing typed does nothing.
+		for (const add of [...this.pendingAdds.values()]) add();
+	}
+
 	/** Shows or hides the rows that depend on another setting. */
 	private redraw(): void {
+		this.flushPending();
 		const tab = this as unknown as Partial<DeclarativeTab>;
 		if (this.declarative && typeof tab.update === "function") tab.update();
 		else this.renderLegacy();
@@ -244,6 +253,11 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						t("settings.checking.ignoreMarkdown"),
 						t("settings.checking.ignoreMarkdownDesc"),
 						"ignoreMarkdownSyntax",
+					),
+					this.toggleRow(
+						t("settings.checking.ignorePhonetics"),
+						t("settings.checking.ignorePhoneticsDesc"),
+						"ignorePhonetics",
 					),
 					{
 						name: t("settings.checking.maxLength"),
@@ -347,6 +361,13 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						t("settings.exceptions.rulesPlaceholder"),
 						this.plugin.settings.ignoredRules,
 					),
+					this.listRow(
+						t("settings.exceptions.patterns"),
+						t("settings.exceptions.patternsDesc"),
+						t("settings.exceptions.patternsPlaceholder"),
+						this.plugin.settings.ignoredPatterns,
+						{ lineOnly: true, accept: isValidPattern },
+					),
 				],
 			},
 		];
@@ -408,7 +429,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 	 * A list of exceptions: one line per entry with a button to remove it, and a field to add
 	 * entries (several at once when pasted, one per line or separated by commas).
 	 */
-	private listRow(name: string, desc: string, placeholder: string, values: string[]): Row {
+	private listRow(name: string, desc: string, placeholder: string, values: string[], options: AddOptions = {}): Row {
 		return {
 			name,
 			desc,
@@ -429,6 +450,11 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				const save = (): void => {
 					this.plugin.saveSettings(false).catch(fail);
 				};
+				// Said again after a short pause, so a message identical to the last one is read again.
+				const say = (message: string): void => {
+					announce.setText("");
+					window.setTimeout(() => announce.setText(message), 50);
+				};
 				let input: HTMLInputElement | null = null;
 				const draw = (focusIndex?: number): void => {
 					list.empty();
@@ -438,7 +464,11 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 							text: t("settings.exceptions.empty"),
 							attr: { role: "listitem" },
 						});
-						if (focusIndex !== undefined) input?.focus();
+						// On a phone, focusing the field would raise the keyboard after a removal: the button takes the focus instead.
+						if (focusIndex !== undefined) {
+							if (Platform.isMobile) addButton?.focus();
+							else input?.focus();
+						}
 						return;
 					}
 					const buttons: HTMLButtonElement[] = [];
@@ -455,7 +485,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 							const index = buttons.indexOf(remove);
 							if (removeEntry(values, value)) {
 								save();
-								announce.setText(t("settings.exceptions.removed", { value }));
+								say(t("settings.exceptions.removed", { value }));
 							}
 							draw(index);
 						});
@@ -465,24 +495,36 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				draw();
 
 				let typed = "";
+				/** Adds the entries of `raw`. Duplicates are reported only when `notify` is true; a refused entry always is. */
+				const addRaw = (raw: string, notify: boolean): AddResult => {
+					const result = addEntries(values, raw, options);
+					const notes: string[] = [];
+					if (notify && result.duplicates.length > 0) {
+						notes.push(t("settings.exceptions.duplicate", { value: result.duplicates.join(", ") }));
+					}
+					if (result.rejected.length > 0) {
+						notes.push(t("settings.exceptions.invalid", { value: result.rejected.join(", ") }));
+					}
+					if (notes.length > 0) new Notice(`Grammalecte: ${notes.join(" ")}`);
+					const messages = result.added.length > 0 ? [t("settings.exceptions.added", { count: result.added.length }), ...notes] : notes;
+					if (result.added.length > 0) {
+						draw();
+						save();
+					}
+					if (messages.length > 0) say(messages.join(" "));
+					return result;
+				};
 				/** Adds what is typed. `notify` is false when the field is left, so a duplicate is not announced again. */
 				const addTyped = (notify: boolean): void => {
-					const { added, duplicates } = addEntries(values, typed);
-					if (notify && duplicates.length > 0) {
-						new Notice(`Grammalecte: ${t("settings.exceptions.duplicate", { value: duplicates.join(", ") })}`);
-					}
-					if (added.length > 0 || duplicates.length === 0) {
-						// An entry that was only a duplicate stays in the field, so it can be corrected.
+					const { added, duplicates, rejected } = addRaw(typed, notify);
+					if (added.length > 0 || (duplicates.length === 0 && rejected.length === 0)) {
+						// An entry that was only a duplicate or refused stays in the field, so it can be corrected.
 						typed = "";
 						if (input) input.value = "";
-					} else {
+					} else if (!options.lineOnly) {
 						typed = typed.replace(/\s*[\r\n]+\s*/g, ", ");
 						if (input) input.value = typed;
 					}
-					if (added.length === 0) return;
-					draw();
-					save();
-					announce.setText(t("settings.exceptions.added", { count: added.length }));
 				};
 				const addPending = (): void => {
 					if (typed.trim()) addTyped(false);
@@ -502,15 +544,12 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 							addTyped(true);
 						});
 						// An input drops the line breaks of a pasted list: take the text from the clipboard.
+						// The pasted entries go straight into the list; what is already typed stays as it is.
 						text.inputEl.addEventListener("paste", (event) => {
 							const pasted = event.clipboardData?.getData("text") ?? "";
 							if (!/[\r\n]/.test(pasted)) return;
 							event.preventDefault();
-							const field = text.inputEl;
-							const start = field.selectionStart ?? field.value.length;
-							const end = field.selectionEnd ?? start;
-							typed = field.value.slice(0, start) + "\n" + pasted + "\n" + field.value.slice(end);
-							addTyped(true);
+							addRaw(pasted, true);
 						});
 						// What is typed and left is added, as the old text area saved it. Moving to a
 						// button of this row is not leaving it: the click must find its button.
@@ -539,6 +578,9 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				// every keystroke, so a half-typed address never reaches the checker.
 				let typed = this.plugin.settings[key];
 				let edited = false;
+				// Identifies the running test; an edit of the URL makes a running test outdated.
+				let testId = 0;
+				let testButton: ButtonComponent | null = null;
 				const apply = async () => {
 					if (!edited) return;
 					// Cleared before the save: a keystroke arriving meanwhile marks the field edited again.
@@ -579,6 +621,8 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 							.onChange((value) => {
 								typed = value;
 								edited = true;
+								testId += 1;
+								testButton?.setDisabled(false);
 								this.testSeq.set(key, (this.testSeq.get(key) ?? 0) + 1);
 								this.serverStatus.delete(key);
 								refreshNote();
@@ -590,11 +634,13 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 							});
 						});
 						text.inputEl.addEventListener("keydown", (event) => {
-							if (event.key === "Enter") text.inputEl.blur();
+							if (event.key === "Enter" && !event.isComposing) text.inputEl.blur();
 						});
 					})
-					.addButton((button) =>
-						button.setButtonText(t("settings.server.test")).onClick(async () => {
+					.addButton((button) => {
+						testButton = button;
+						return button.setButtonText(t("settings.server.test")).onClick(async () => {
+							const id = (testId += 1);
 							const url = serverUrl({ ...this.plugin.settings, [key]: typed.trim() });
 							const generation = this.generation;
 							const seq = this.testSeq.get(key) ?? 0;
@@ -618,15 +664,18 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 								const reason = error instanceof Error ? error.message : String(error);
 								report(t("settings.server.unreachable", { url, reason }), false);
 							} finally {
-								button.setDisabled(false);
-								// A disabled button loses the focus; give it back.
-								const active = document.activeElement;
-								if (current() && (!active || active === document.body || active === button.buttonEl)) {
-									button.buttonEl.focus();
+								// An outdated test leaves the button to the edit (or the newer test) that replaced it.
+								if (id === testId) {
+									button.setDisabled(false);
+									// A disabled button loses the focus; give it back.
+									const active = document.activeElement;
+									if (current() && (!active || active === document.body || active === button.buttonEl)) {
+										button.buttonEl.focus();
+									}
 								}
 							}
-						}),
-					);
+						});
+					});
 				refreshNote();
 			},
 		};

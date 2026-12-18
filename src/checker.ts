@@ -2,7 +2,7 @@ import { Notice } from "obsidian";
 import { t } from "./i18n";
 import type { EditorView } from "@codemirror/view";
 import { clearIssuesEffect, setIssuesEffect } from "./editor/extension";
-import { maskMarkdown } from "./markdown";
+import { compilePatterns, maskText } from "./markdown";
 import { truncateText } from "./offsets";
 import { countBreakdown } from "./status";
 import { createProvider } from "./providers";
@@ -83,7 +83,11 @@ export class Checker {
 
 	async check(text: string): Promise<Issue[]> {
 		const provider = this.getProvider();
-		const source = this.settings.ignoreMarkdownSyntax ? maskMarkdown(text) : text;
+		const source = maskText(text, {
+			markdown: this.settings.ignoreMarkdownSyntax,
+			phonetics: this.settings.ignorePhonetics,
+			patterns: compilePatterns(this.settings.ignoredPatterns),
+		});
 		const issues = await provider.check(source, {
 			grammar: this.settings.checkGrammar,
 			spelling: this.settings.checkSpelling,
@@ -99,8 +103,8 @@ export class Checker {
 				word: text.slice(issue.from, issue.to),
 				visible: source.slice(issue.from, issue.to),
 			}))
-			// A range that covers masked text (a link target, code, maths) is dropped: an accepted fix would rewrite it.
-			.filter((issue) => !this.settings.ignoreMarkdownSyntax || !coversMaskedText(text, source, issue.from, issue.to))
+			// A range that covers masked text (a link target, code, maths, a transcription) is dropped: an accepted fix would rewrite it.
+			.filter((issue) => !coversMaskedText(text, source, issue.from, issue.to))
 			.filter(
 				(issue) =>
 					!ignoredRules.has(issue.ruleId) &&
