@@ -1,3 +1,9 @@
+## [1.7.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.6.0...1.7.0) (2026-12-18)
+
+### Features
+
+* **checking:** ignore phonetic transcriptions and user patterns ([0c3447b](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/0c3447b81487fe373b47089bce34420b80eb8823))
+
 ## [1.6.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.5.0...1.6.0) (2026-12-17)
 
 ### Features
