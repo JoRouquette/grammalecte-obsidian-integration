@@ -59,6 +59,8 @@ describe("sanitizeSettings", () => {
 			checkSpelling: false,
 			ignoreMarkdownSyntax: false,
 			ignorePhonetics: false,
+			readLinkNames: false,
+			ignoreListItemCapital: false,
 			gcOptions: { apos: false },
 			ignoredRules: ["a", "b"],
 			ignoredWords: ["mot"],

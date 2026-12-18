@@ -57,6 +57,12 @@ export const en = {
 		nbsp: "no-break space",
 		nnbsp: "narrow no-break space",
 		empty_suggestion: "(nothing)",
+		bulkTitle: "Bulk fixes",
+		bulkFamilies: "Typography families ticked in the settings",
+		bulkFix: "Fix {count}",
+		bulkFixLabel: "Fix {count}: {label}",
+		bulkMore: "{count} more rules not shown.",
+		bulkMoreOne: "1 more rule not shown.",
 	},
 	status: {
 		checking: "checking…",
@@ -205,6 +211,11 @@ export const en = {
 			ignorePhonetics: "Ignore phonetic transcriptions",
 			ignorePhoneticsDesc:
 				"Skip text between slashes or square brackets that holds phonetic alphabet (IPA) symbols, such as /likɔtʃe/ or [ʃa]. Text without any such symbol is still checked.",
+			readLinkNames: "Read link names in their sentence",
+			readLinkNamesDesc:
+				"Let the name of a [[wikilink]] count as part of the sentence around it, so the words next to it are checked in context. The name itself is never checked or changed.",
+			ignoreListCapital: "No capital letter at the start of a list item",
+			ignoreListCapitalDesc: "Do not ask for a capital letter on the first word of a list item.",
 			maxLength: "Maximum note length",
 			maxLengthDesc: "Characters checked in a single pass; longer notes are checked up to this limit.",
 		},
@@ -324,6 +335,12 @@ export const fr: Translations = {
 		nbsp: "espace insécable",
 		nnbsp: "espace fine insécable",
 		empty_suggestion: "(rien)",
+		bulkTitle: "Corrections groupées",
+		bulkFamilies: "Typographie (familles cochées dans les réglages)",
+		bulkFix: "Corriger {count}",
+		bulkFixLabel: "Corriger {count} : {label}",
+		bulkMore: "{count} autres règles non affichées.",
+		bulkMoreOne: "1 autre règle non affichée.",
 	},
 	status: {
 		checking: "vérification…",
@@ -476,6 +493,11 @@ export const fr: Translations = {
 			ignorePhonetics: "Ignorer les transcriptions phonétiques",
 			ignorePhoneticsDesc:
 				"Ne vérifie pas le texte entre barres obliques ou entre crochets qui contient des symboles de l’alphabet phonétique international, comme /likɔtʃe/ ou [ʃa]. Un texte sans aucun de ces symboles reste vérifié.",
+			readLinkNames: "Lire le nom des liens dans leur phrase",
+			readLinkNamesDesc:
+				"Le nom d’un [[wikilien]] compte comme une partie de la phrase qui l’entoure, ce qui permet de vérifier les mots voisins en contexte. Le nom lui-même n’est jamais vérifié ni modifié.",
+			ignoreListCapital: "Pas de majuscule en début d’élément de liste",
+			ignoreListCapitalDesc: "Ne demande pas de majuscule sur le premier mot d’un élément de liste.",
 			maxLength: "Longueur maximale de la note",
 			maxLengthDesc: "Nombre de caractères vérifiés en une passe. Une note plus longue est vérifiée jusqu’à cette limite.",
 		},

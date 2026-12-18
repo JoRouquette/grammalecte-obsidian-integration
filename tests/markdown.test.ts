@@ -284,3 +284,38 @@ describe("user patterns", () => {
 		expect(maskText("abc", { markdown: false, phonetics: false, patterns: compilePatterns(["x*"]) })).toBe("abc");
 	});
 });
+
+describe("wikilink names", () => {
+	const names = (source: string) => maskMarkdown(source, { linkNames: true });
+
+	it("keeps the name of a plain link next to the words around it, and every offset after it", () => {
+		const source = "de la [[Monairie]] sont";
+		const masked = names(source);
+		expect(masked).toBe(`de la Monairie${" ".repeat(4)} sont`);
+		expect(masked).toHaveLength(source.length);
+	});
+
+	it("brings an apostrophe and the name together", () => {
+		const masked = maskText("Voici l'[[Arali]] est", { markdown: true, phonetics: false, patterns: [], linkNames: true });
+		expect(masked.startsWith("Voici l'Arali")).toBe(true);
+		expect(masked).toHaveLength("Voici l'[[Arali]] est".length);
+	});
+
+	it("shows the note of a link to a heading or a block, and the heading of a link inside the note", () => {
+		expect(names("[[Note#Titre]]").trim()).toBe("Note");
+		expect(names("[[Note^abc123]]").trim()).toBe("Note");
+		expect(names("[[#Titre]]").trim()).toBe("Titre");
+	});
+
+	it("blanks what has no name to read: embeds and empty links", () => {
+		expect(names("![[image.png]]").trim()).toBe("");
+		expect(names("[[]]").trim()).toBe("");
+		expect(names("[[#]]").trim()).toBe("");
+	});
+
+	it("leaves an alias where it is, and the link whole when the option is off", () => {
+		expect(names("[[Cible|alias]]")).toBe(maskMarkdown("[[Cible|alias]]"));
+		expect(maskMarkdown("de la [[Monairie]] sont")).toBe(`de la ${" ".repeat("[[Monairie]]".length)} sont`);
+		expect(maskMarkdown("de la [[Monairie]] sont", { linkNames: false })).toBe(maskMarkdown("de la [[Monairie]] sont"));
+	});
+});

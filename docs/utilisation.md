@@ -100,11 +100,15 @@ Avec **Ignore Markdown syntax** (activé par défaut), le plugin ne vérifie pas
 
 - le frontmatter, les blocs de code (y compris indentés ou imbriqués dans une liste) et le code en ligne ;
 - les formules mathématiques ;
-- les cibles de liens ; pour un wikilink, seul l'alias (ou la légende d'un embed) est vérifié, et un wikilink sans alias est ignoré en entier ;
+- les cibles de liens ; pour un wikilink avec alias, seul l'alias (ou la légende d'un embed) est vérifié ; un wikilink sans alias est lu comme son nom (voir plus bas) ;
 - le type des callouts (`> [!note]`), l'étiquette des notes de bas de page et les définitions de liens de référence (le titre et le texte restent vérifiés) ;
 - les marqueurs de titres, de listes et de citations.
 
 Avec **Ignore phonetic transcriptions** (activé par défaut), le plugin ne vérifie pas non plus une transcription : un texte entre barres obliques (`/likɔtʃe/`) ou entre crochets (`[ʃa]`) qui contient au moins un symbole de l'alphabet phonétique international. Un `et/ou` ou un `[mot]` ordinaire reste vérifié, de même qu'une transcription écrite uniquement avec des lettres ordinaires (`/ki/`). Pour ce que cette règle ne couvre pas, la liste **Ignored patterns** accepte des expressions régulières.
+
+Avec **Read link names in their sentence** (activé par défaut), un wikilink sans alias est lu comme son nom : dans `la [[Monairie]] sont`, Grammalecte voit « la Monairie sont » et ne propose plus de corriger « la » en « là », et `l'[[Arali]]` reste une apostrophe. Le nom lui-même n'est jamais signalé ni corrigé, la cible du lien n'est pas modifiée. Désactivé, un wikilink sans alias est ignoré en entier.
+
+Avec **No capital letter at the start of a list item** (activé par défaut), le plugin ne demande pas de majuscule au premier mot d'un élément de liste. Une majuscule en début de paragraphe reste demandée.
 
 Une faute dont la plage recouvre du texte ignoré (lien, code en ligne, note de bas de page...) est écartée sans message : appliquer la suggestion réécrirait ce texte. Les marqueurs d'emphase (`*`, `_`, `~`, `=`) ne comptent pas.
 
@@ -128,8 +132,9 @@ Grammalecte signale beaucoup de fautes qui n'ont qu'une seule correction : une a
 
 - Depuis le menu de correction : **Fix the N occurrences of this rule** (même identifiant de règle) et **Fix all N issues of type …** (même famille Grammalecte, comme `apos` ou `nbsp`).
 - Depuis la palette de commandes : les trois commandes ci-dessus.
+- Depuis le panneau latéral : un encart *Bulk fixes*, fixé en bas, liste ce qui est corrigeable d'un geste : une ligne par famille cochée dans les réglages, puis une ligne par règle qui compte au moins deux fautes corrigeables. Le bouton de chaque ligne indique le nombre de corrections et lance la même correction groupée que le menu.
 
-Chaque correction passe par les mêmes contrôles qu'une suggestion appliquée seule : le texte doit être inchangé depuis la vérification, le remplacement doit avoir une taille raisonnable, et la syntaxe Markdown n'est pas touchée. Toutes les modifications forment une seule transaction : un seul Ctrl+Z les annule toutes. Les espaces en début ou en fin de ligne ne sont jamais modifiés, car ils peuvent former un saut de ligne dur ou une indentation de liste. Une faute qui ne peut pas être corrigée sans risque est laissée telle quelle et comptée dans la notice, par exemple `12 fixed, 3 left alone (3 with several suggestions)`.
+Chaque correction passe par les mêmes contrôles qu'une suggestion appliquée seule : le texte doit être inchangé depuis la vérification, le remplacement doit avoir une taille raisonnable, et la syntaxe Markdown n'est pas touchée. Toutes les modifications forment une seule transaction : un seul Ctrl+Z les annule toutes. Les espaces en début de ligne ne sont jamais modifiés, car ils forment une indentation de liste ; en fin de ligne, seules deux espaces ou plus suivies d'une ligne de texte sont laissées, car elles forment un saut de ligne dur. Une faute qui ne peut pas être corrigée sans risque est laissée telle quelle et comptée dans la notice, par exemple `12 fixed, 3 left alone (3 with several suggestions)`.
 
 Rien n'est figé dans le code, les réglages de la section *Bulk fixes* décident de ce qui est corrigé :
 
@@ -148,6 +153,8 @@ Rien n'est figé dans le code, les réglages de la section *Bulk fixes* déciden
 | **Spelling mistakes** | Signaler les mots inconnus |
 | **Ignore Markdown syntax** | Neutraliser code, maths, cibles de liens et frontmatter avant la vérification |
 | **Ignore phonetic transcriptions** | Ne pas vérifier le texte entre barres obliques ou entre crochets qui contient des symboles de l'alphabet phonétique international, comme `/likɔtʃe/`. Activé par défaut ; un texte sans aucun de ces symboles reste vérifié |
+| **Read link names in their sentence** | Lire un wikilink sans alias comme son nom, pour que la phrase reste correcte aux yeux de Grammalecte. Activé par défaut |
+| **No capital letter at the start of a list item** | Ne pas demander de majuscule au premier mot d'un élément de liste. Activé par défaut |
 | **Maximum note length** | Nombre de caractères vérifiés en une passe (60 000 par défaut) ; au-delà, la note est vérifiée jusqu'à cette limite et la barre d'état affiche `partial` |
 | **Personal dictionary** | Mots jamais signalés comme mal orthographiés : une liste avec un bouton pour retirer chaque mot, et un champ pour en ajouter (plusieurs d'un coup en collant, un par ligne ou séparés par des virgules) |
 | **Ignored rules** | Identifiants de règles Grammalecte jamais signalées, modifiés de la même façon |

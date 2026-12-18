@@ -1,0 +1,32 @@
+import type { Issue } from "./types";
+
+/** Rules that ask for a capital letter where a paragraph starts. */
+const CAPITAL_AT_START_RULES: ReadonlySet<string> = new Set(["majuscule_début_paragraphe"]);
+
+/** Rules that complain about too many blanks in a row (`esp_milieu_ligne`, ...). */
+const SPACE_COUNT_RULES = /^esp_/;
+
+/** What can stand before the first word of a list item: quote marks, the bullet or number, a task box, emphasis markers. */
+const LIST_ITEM_PREFIX = /^(?:[ \t]*>)*[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?[*_~=]*$/;
+
+/**
+ * True when the issue is a blank run that exists only because masking replaced emphasis
+ * markers, link brackets and the like with spaces: the real text holds at most one space
+ * there, so there is nothing to correct.
+ */
+export function isMaskArtifact(text: string, masked: string, issue: Pick<Issue, "from" | "to" | "ruleId">): boolean {
+	// Only the rules that count blanks: a rule that asks for a no-break space there is right.
+	if (!SPACE_COUNT_RULES.test(issue.ruleId)) return false;
+	const visible = masked.slice(issue.from, issue.to);
+	if (!/^\s+$/.test(visible)) return false;
+	const original = text.slice(issue.from, issue.to);
+	if (original === visible) return false;
+	return original.replace(/\S/g, "").length <= 1;
+}
+
+/** True for a "capital letter at the start of a paragraph" issue sitting on the first word of a list item. */
+export function isListItemCapital(text: string, issue: Pick<Issue, "from" | "ruleId">): boolean {
+	if (!CAPITAL_AT_START_RULES.has(issue.ruleId.normalize("NFC"))) return false;
+	const lineStart = text.lastIndexOf("\n", issue.from - 1) + 1;
+	return LIST_ITEM_PREFIX.test(text.slice(lineStart, issue.from));
+}

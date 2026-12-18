@@ -29,13 +29,53 @@ function viewOf(doc: string) {
 const any: BulkOptions = { match: () => true, ambiguity: "skip" };
 
 describe("planBulkFix", () => {
-	it("leaves blanks at the very start and the very end of the note alone", () => {
+	it("leaves blanks at the very start of the note alone, and fixes those that end it", () => {
 		const start = "  a";
 		const end = "a  ";
 		const atStart = planBulkFix(viewOf(start), [issue(start, "  ", { from: 0, suggestions: [" "], category: "esp" })], any);
-		const atEnd = planBulkFix(viewOf(end), [issue(end, "  ", { from: 1, suggestions: [" "], category: "esp" })], any);
+		const atEnd = planBulkFix(viewOf(end), [issue(end, "  ", { from: 1, suggestions: [""], category: "tab" })], any);
 		expect([atStart.fixed, atStart.unsafe]).toEqual([0, 1]);
-		expect([atEnd.fixed, atEnd.unsafe]).toEqual([0, 1]);
+		expect([atEnd.fixed, atEnd.unsafe]).toEqual([1, 0]);
+	});
+
+	describe("blanks at the end of a line", () => {
+		/** The blanks that end the first line of `doc`. */
+		const trailing = (doc: string, word: string) => {
+			const from = doc.search(/\r?\n/) - word.length;
+			return planBulkFix(viewOf(doc), [issue(doc, word, { from, suggestions: [""], category: "tab" })], any);
+		};
+
+		it("fixes a single stray space", () => {
+			const plan = trailing("un mot \nautre ligne", " ");
+			expect([plan.fixed, plan.unsafe]).toEqual([1, 0]);
+			expect(plan.changes).toEqual([{ from: 6, to: 7, insert: "" }]);
+		});
+
+		it("fixes stray blanks before an empty line, where no line break can follow", () => {
+			expect(trailing("fin de phrase. \n\nsuite", " ").fixed).toBe(1);
+			expect(trailing("fin de phrase.  \n\nsuite", "  ").fixed).toBe(1);
+			expect(trailing("fin de phrase.  \r\n\r\nsuite", "  ").fixed).toBe(1);
+		});
+
+		it("fixes a stray tab, which is never a line break", () => {
+			expect(trailing("mot\t\nsuite", "\t").fixed).toBe(1);
+		});
+
+		it("fixes the blanks of a list item", () => {
+			const doc = "- abjuration, \n- conjuration, \n- illusion";
+			const issues = [
+				issue(doc, " ", { from: 13, suggestions: [""], category: "tab" }),
+				issue(doc, " ", { from: 29, suggestions: [""], category: "tab" }),
+			];
+			expect(planBulkFix(viewOf(doc), issues, any).fixed).toBe(2);
+		});
+
+		it("leaves two spaces alone when the text goes on on the next line: that is a hard line break", () => {
+			for (const doc of ["adresse  \nville", "adresse  \r\nville"]) {
+				const plan = trailing(doc, "  ");
+				expect([plan.fixed, plan.unsafe]).toEqual([0, 1]);
+			}
+		});
 	});
 	it("leaves blanks at the edge of a line alone, they can be a hard line break or an indentation", () => {
 		const doc = "a  \nb\n  - item\nc  d";

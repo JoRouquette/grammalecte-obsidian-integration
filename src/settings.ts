@@ -42,6 +42,10 @@ export interface GrammalecteSettings {
 	ignoreMarkdownSyntax: boolean;
 	/** Skip transcriptions such as /likɔtʃe/ (text between slashes or brackets that holds IPA symbols). */
 	ignorePhonetics: boolean;
+	/** Let the name of a wikilink be read as part of its sentence; the name itself is never checked. */
+	readLinkNames: boolean;
+	/** Do not ask for a capital letter at the start of a list item. */
+	ignoreListItemCapital: boolean;
 	/** Grammalecte rule options, e.g. `{ "apos": false }`. */
 	gcOptions: Record<string, boolean>;
 	/** Rule ids the user chose never to see again. */
@@ -79,6 +83,8 @@ export const DEFAULT_SETTINGS: GrammalecteSettings = {
 	checkSpelling: true,
 	ignoreMarkdownSyntax: true,
 	ignorePhonetics: true,
+	readLinkNames: true,
+	ignoreListItemCapital: true,
 	gcOptions: {},
 	ignoredRules: [],
 	ignoredWords: [],
