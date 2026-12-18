@@ -132,7 +132,7 @@ describe("ServerProvider timeout", () => {
 				(error: Error) => error.message,
 			);
 		await vi.advanceTimersByTimeAsync(15_001);
-		expect(await outcome).toBe("https://srv did not answer within 15 s.");
+		expect(await outcome).toContain("https://srv did not answer within 15 s.");
 	});
 
 	it("does not fire when the server answers in time", async () => {

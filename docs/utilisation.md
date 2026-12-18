@@ -104,6 +104,8 @@ Avec **Ignore Markdown syntax** (activé par défaut), le plugin ne vérifie pas
 - le type des callouts (`> [!note]`), l'étiquette des notes de bas de page et les définitions de liens de référence (le titre et le texte restent vérifiés) ;
 - les marqueurs de titres, de listes et de citations.
 
+Avec **Ignore phonetic transcriptions** (activé par défaut), le plugin ne vérifie pas non plus une transcription : un texte entre barres obliques (`/likɔtʃe/`) ou entre crochets (`[ʃa]`) qui contient au moins un symbole de l'alphabet phonétique international. Un `et/ou` ou un `[mot]` ordinaire reste vérifié, de même qu'une transcription écrite uniquement avec des lettres ordinaires (`/ki/`). Pour ce que cette règle ne couvre pas, la liste **Ignored patterns** accepte des expressions régulières.
+
 Une faute dont la plage recouvre du texte ignoré (lien, code en ligne, note de bas de page...) est écartée sans message : appliquer la suggestion réécrirait ce texte. Les marqueurs d'emphase (`*`, `_`, `~`, `=`) ne comptent pas.
 
 ### Commandes
@@ -145,9 +147,11 @@ Rien n'est figé dans le code, les réglages de la section *Bulk fixes* déciden
 | **Grammar mistakes** | Signaler les fautes de grammaire |
 | **Spelling mistakes** | Signaler les mots inconnus |
 | **Ignore Markdown syntax** | Neutraliser code, maths, cibles de liens et frontmatter avant la vérification |
+| **Ignore phonetic transcriptions** | Ne pas vérifier le texte entre barres obliques ou entre crochets qui contient des symboles de l'alphabet phonétique international, comme `/likɔtʃe/`. Activé par défaut ; un texte sans aucun de ces symboles reste vérifié |
 | **Maximum note length** | Nombre de caractères vérifiés en une passe (60 000 par défaut) ; au-delà, la note est vérifiée jusqu'à cette limite et la barre d'état affiche `partial` |
 | **Personal dictionary** | Mots jamais signalés comme mal orthographiés : une liste avec un bouton pour retirer chaque mot, et un champ pour en ajouter (plusieurs d'un coup en collant, un par ligne ou séparés par des virgules) |
 | **Ignored rules** | Identifiants de règles Grammalecte jamais signalées, modifiés de la même façon |
+| **Ignored patterns** | Expressions régulières (syntaxe JavaScript), une par ligne : le texte qui correspond n'est jamais vérifié |
 | **Correction display** | Ce qui s'ouvre au clic sur une faute : la carte de correction (par défaut) ou le menu natif d'Obsidian |
 | **Keyboard shortcuts** | Sur la carte, les chiffres 1 à 9 appliquent une suggestion et une lettre lance une action (affichée à côté de chaque entrée) ; flèches, Entrée et Échap pour naviguer. Activé par défaut |
 | **Several suggestions** | Ce que fait une correction groupée d'une faute qui a plusieurs suggestions : la laisser, ou prendre la première |

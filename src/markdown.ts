@@ -136,3 +136,77 @@ export function maskMarkdown(text: string): string {
 	}
 	return masked;
 }
+
+/**
+ * Characters that only the International Phonetic Alphabet uses in running text: the IPA
+ * extensions, the modifier letters (stress, length), the phonetic extensions, and the eng,
+ * theta and eth. Letters that French also uses (e, a, o, the oe ligature) are not in the set.
+ */
+const IPA_CHARACTER = "[\\u0250-\\u02FF\\u1D00-\\u1DBF\\u014B]";
+
+/**
+ * A transcription: text between slashes or between square brackets that holds at least one
+ * IPA character, such as /likɔtʃe/ or [ʃa]. Text without such a character is not matched, so
+ * an ordinary "et/ou" or "[note]" is still checked. The length is bounded on each side.
+ */
+export const PHONETIC_PATTERN = new RegExp(
+	`/[^/\\n]{0,80}?${IPA_CHARACTER}[^/\\n]{0,80}/|\\[[^\\]\\n]{0,80}?${IPA_CHARACTER}[^\\]\\n]{0,80}\\]`,
+	"gu",
+);
+
+/** Longest pattern and highest number of patterns taken into account, so a damaged file cannot stall a check. */
+export const MAX_PATTERN_LENGTH = 300;
+export const MAX_PATTERNS = 100;
+
+/** Compiles a user pattern (JavaScript syntax, matched per line), or returns null when it is not usable. */
+export function compilePattern(source: string): RegExp | null {
+	if (source === "" || source.length > MAX_PATTERN_LENGTH) return null;
+	try {
+		return new RegExp(source, "gmu");
+	} catch {
+		return null;
+	}
+}
+
+export function isValidPattern(source: string): boolean {
+	return compilePattern(source) !== null;
+}
+
+export function compilePatterns(sources: readonly string[]): RegExp[] {
+	const patterns: RegExp[] = [];
+	for (const source of sources.slice(0, MAX_PATTERNS)) {
+		const pattern = compilePattern(source);
+		if (pattern) patterns.push(pattern);
+	}
+	return patterns;
+}
+
+/** Blanks in `masked` every range that `pattern` (global) matches in `original`. Offsets do not move. */
+export function blankMatches(masked: string, original: string, pattern: RegExp): string {
+	const parts: string[] = [];
+	let cursor = 0;
+	for (const match of original.matchAll(pattern)) {
+		if (match[0].length === 0) continue;
+		const start = match.index;
+		if (start < cursor) continue;
+		parts.push(masked.slice(cursor, start), blank(match[0]));
+		cursor = start + match[0].length;
+	}
+	if (cursor === 0) return masked;
+	parts.push(masked.slice(cursor));
+	return parts.join("");
+}
+
+export interface MaskOptions {
+	markdown: boolean;
+	phonetics: boolean;
+	patterns: readonly RegExp[];
+}
+
+/** The text Grammalecte is given: Markdown syntax, transcriptions and user patterns replaced by spaces. */
+export function maskText(text: string, options: MaskOptions): string {
+	let masked = options.markdown ? maskMarkdown(text) : text;
+	if (options.phonetics) masked = blankMatches(masked, text, PHONETIC_PATTERN);
+	for (const pattern of options.patterns) masked = blankMatches(masked, text, pattern);
+	return masked;
+}

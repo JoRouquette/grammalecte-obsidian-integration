@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskMarkdown } from "../src/markdown";
+import { compilePattern, compilePatterns, isValidPattern, maskMarkdown, maskText } from "../src/markdown";
 
 function assertSameLength(source: string): string {
 	const masked = maskMarkdown(source);
@@ -210,5 +210,77 @@ describe("maskMarkdown block edges", () => {
 		const masked = assertSameLength("> > [!faq] Question ouverte");
 		expect(masked).not.toContain("faq");
 		expect(masked).toContain("Question ouverte");
+	});
+});
+
+describe("maskText", () => {
+	const none = { markdown: false, phonetics: true, patterns: [] as RegExp[] };
+
+	it("blanks a transcription between slashes and keeps every offset", () => {
+		const source = "La prononciation /likɔtʃe/ est notée.";
+		const masked = maskText(source, none);
+		expect(masked).toHaveLength(source.length);
+		expect(masked).not.toContain("likɔtʃe");
+		expect(masked.startsWith("La prononciation ")).toBe(true);
+		expect(masked.endsWith(" est notée.")).toBe(true);
+	});
+
+	it("blanks a transcription between square brackets", () => {
+		expect(maskText("Le chat [ʃa] dort.", none)).toBe("Le chat      dort.");
+	});
+
+	it("keeps ordinary slashes and brackets, even when a transcription follows later", () => {
+		const source = "et/ou [note] puis un chemin a/b";
+		expect(maskText(source, none)).toBe(source);
+	});
+
+	it("does not treat French letters as phonetic symbols", () => {
+		const source = "Un cœur /très/ gros, à [côté].";
+		expect(maskText(source, none)).toBe(source);
+	});
+
+	it("leaves transcriptions alone when the option is off", () => {
+		const source = "Voir /likɔtʃe/.";
+		expect(maskText(source, { ...none, phonetics: false })).toBe(source);
+	});
+
+	it("does not run across lines or past the length bound", () => {
+		const source = "/ab\nɔ/ et /" + "a".repeat(100) + "ɔ/";
+		expect(maskText(source, none)).toBe(source);
+	});
+
+	it("applies the user patterns to the text as written, per line", () => {
+		const patterns = compilePatterns(["\\bCSS\\w*", "^TODO.*$"]);
+		const source = "On parle de CSSX ici.\nTODO: revoir\nFin.";
+		const masked = maskText(source, { markdown: false, phonetics: false, patterns });
+		expect(masked).toHaveLength(source.length);
+		expect(masked).toBe("On parle de      ici.\n           \nFin.".replace("           ", " ".repeat("TODO: revoir".length)));
+	});
+
+	it("combines Markdown masking and patterns", () => {
+		const masked = maskText("`code` et ABC123", { markdown: true, phonetics: false, patterns: compilePatterns(["[A-Z]+\\d+"]) });
+		expect(masked.trim()).toBe("et");
+	});
+});
+
+describe("user patterns", () => {
+	it("accepts a valid pattern and rejects one that does not compile", () => {
+		expect(isValidPattern("a+b")).toBe(true);
+		expect(isValidPattern("(")).toBe(false);
+		expect(isValidPattern("")).toBe(false);
+	});
+
+	it("rejects a pattern that is too long", () => {
+		expect(compilePattern("a".repeat(301))).toBeNull();
+		expect(compilePattern("a".repeat(300))).not.toBeNull();
+	});
+
+	it("skips unusable patterns and takes at most a hundred", () => {
+		expect(compilePatterns(["(", "ok"])).toHaveLength(1);
+		expect(compilePatterns(Array.from({ length: 150 }, () => "a"))).toHaveLength(100);
+	});
+
+	it("does not loop on a pattern that matches nothing", () => {
+		expect(maskText("abc", { markdown: false, phonetics: false, patterns: compilePatterns(["x*"]) })).toBe("abc");
 	});
 });

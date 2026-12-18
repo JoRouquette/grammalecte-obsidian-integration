@@ -128,8 +128,10 @@ export const en = {
 		insecureHttp:
 			"This server uses plain HTTP over the network, so your text would travel unencrypted. " +
 			"Use https://, or confirm the risk in the plugin settings.",
-		unreachable: "Cannot reach {url}: {detail}",
-		timeout: "{url} did not answer within {seconds} s.",
+		unreachable:
+			"Cannot reach {url}: {detail}. Check that the server is running and, if it runs on a virtual machine or another computer, that it is switched on and not paused.",
+		timeout:
+			"{url} did not answer within {seconds} s. The server may be busy, or the machine that hosts it may be asleep or paused.",
 		httpStatus: "{url} answered HTTP {status}.",
 		notJson: "{url} did not return JSON; is it a Grammalecte server?",
 		unexpectedResponse: "{url} sent an unexpected response ({detail}); is it a Grammalecte server?",
@@ -173,7 +175,7 @@ export const en = {
 			test: "Test",
 			testing: "Testing…",
 			reachable: "Grammalecte {version} reachable at {url}.",
-			unreachable: "Not reachable at {url}: {reason}",
+			unreachable: "Test failed. {reason}",
 		},
 		insecure: {
 			name: "Allow unencrypted connections",
@@ -200,6 +202,9 @@ export const en = {
 			spelling: "Spelling mistakes",
 			ignoreMarkdown: "Ignore Markdown syntax",
 			ignoreMarkdownDesc: "Blank out code, math, link targets and frontmatter before checking.",
+			ignorePhonetics: "Ignore phonetic transcriptions",
+			ignorePhoneticsDesc:
+				"Skip text between slashes or square brackets that holds phonetic alphabet (IPA) symbols, such as /likɔtʃe/ or [ʃa]. Text without any such symbol is still checked.",
 			maxLength: "Maximum note length",
 			maxLengthDesc: "Characters checked in a single pass; longer notes are checked up to this limit.",
 		},
@@ -246,6 +251,10 @@ export const en = {
 			rulesDesc: "Grammalecte rule identifiers that are never reported.",
 			dictionaryPlaceholder: "A word to add",
 			rulesPlaceholder: "A rule identifier to add",
+			patterns: "Ignored patterns",
+			patternsDesc: "Regular expressions (JavaScript syntax, Unicode mode, case-sensitive, ^ and $ match at each line), up to 100 of at most 300 characters. Text that matches is never checked. A pattern with nested repetitions can slow the editor down.",
+			patternsPlaceholder: "A regular expression to add",
+			invalid: "Not a valid pattern: {value}",
 			add: "Add",
 			empty: "Nothing here yet.",
 			remove: "Remove “{value}” from the list",
@@ -386,8 +395,12 @@ export const fr: Translations = {
 		insecureHttp:
 			"Ce serveur utilise du HTTP simple à travers le réseau : votre texte circulerait sans chiffrement. " +
 			"Utilisez https://, ou confirmez le risque dans les réglages du plugin.",
-		unreachable: "Impossible de joindre {url}" + NB + ": {detail}",
-		timeout: "{url} n’a pas répondu en {seconds}" + NB + "s.",
+		unreachable:
+			"Impossible de joindre {url}" +
+			NB +
+			": {detail}. Vérifiez que le serveur tourne et, s’il est sur une machine virtuelle ou un autre ordinateur, que celui-ci est allumé et n’est pas en pause.",
+		timeout:
+			"{url} n’a pas répondu en {seconds}" + NB + "s. Le serveur est peut-être occupé, ou la machine qui l’héberge est en veille ou en pause.",
 		httpStatus: "{url} a répondu HTTP {status}.",
 		notJson: "{url} n’a pas renvoyé de JSON. Est-ce bien un serveur Grammalecte" + NB + "?",
 		unexpectedResponse: "{url} a envoyé une réponse inattendue ({detail}). Est-ce bien un serveur Grammalecte" + NB + "?",
@@ -433,7 +446,7 @@ export const fr: Translations = {
 			test: "Tester",
 			testing: "Test en cours…",
 			reachable: "Grammalecte {version} joignable à l’adresse {url}.",
-			unreachable: "Injoignable à l’adresse {url}" + NB + ": {reason}",
+			unreachable: "Échec du test. {reason}",
 		},
 		insecure: {
 			name: "Autoriser les connexions non chiffrées",
@@ -460,6 +473,9 @@ export const fr: Translations = {
 			spelling: "Fautes d’orthographe",
 			ignoreMarkdown: "Ignorer la syntaxe Markdown",
 			ignoreMarkdownDesc: "Masque le code, les formules, les cibles de liens et les propriétés avant la vérification.",
+			ignorePhonetics: "Ignorer les transcriptions phonétiques",
+			ignorePhoneticsDesc:
+				"Ne vérifie pas le texte entre barres obliques ou entre crochets qui contient des symboles de l’alphabet phonétique international, comme /likɔtʃe/ ou [ʃa]. Un texte sans aucun de ces symboles reste vérifié.",
 			maxLength: "Longueur maximale de la note",
 			maxLengthDesc: "Nombre de caractères vérifiés en une passe. Une note plus longue est vérifiée jusqu’à cette limite.",
 		},
@@ -507,6 +523,10 @@ export const fr: Translations = {
 			rulesDesc: "Identifiants de règles Grammalecte qui ne sont jamais signalées.",
 			dictionaryPlaceholder: "Un mot à ajouter",
 			rulesPlaceholder: "Un identifiant de règle à ajouter",
+			patterns: "Motifs ignorés",
+			patternsDesc: "Expressions régulières (syntaxe JavaScript, mode Unicode, sensibles à la casse, ^ et $ valent pour chaque ligne), au plus 100 de 300 caractères. Le texte qui correspond n’est jamais vérifié. Un motif aux répétitions imbriquées peut ralentir l’éditeur.",
+			patternsPlaceholder: "Une expression régulière à ajouter",
+			invalid: "Motif invalide" + NB + ": {value}",
 			add: "Ajouter",
 			empty: "Rien pour l’instant.",
 			remove: "Retirer «" + NB + "{value}" + NB + "» de la liste",

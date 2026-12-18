@@ -40,12 +40,16 @@ export interface GrammalecteSettings {
 	checkSpelling: boolean;
 	/** Blank out code, math, links and frontmatter before checking. */
 	ignoreMarkdownSyntax: boolean;
+	/** Skip transcriptions such as /likɔtʃe/ (text between slashes or brackets that holds IPA symbols). */
+	ignorePhonetics: boolean;
 	/** Grammalecte rule options, e.g. `{ "apos": false }`. */
 	gcOptions: Record<string, boolean>;
 	/** Rule ids the user chose never to see again. */
 	ignoredRules: string[];
 	/** Words the user added to their personal dictionary. */
 	ignoredWords: string[];
+	/** Regular expressions (JavaScript syntax): the text they match is never checked. */
+	ignoredPatterns: string[];
 	/** Max characters sent in a single check. */
 	maxTextLength: number;
 	/** Grammalecte rule families (`apos`, `nbsp`, ...) that the "fix typography" commands correct. */
@@ -74,9 +78,11 @@ export const DEFAULT_SETTINGS: GrammalecteSettings = {
 	checkGrammar: true,
 	checkSpelling: true,
 	ignoreMarkdownSyntax: true,
+	ignorePhonetics: true,
 	gcOptions: {},
 	ignoredRules: [],
 	ignoredWords: [],
+	ignoredPatterns: [],
 	maxTextLength: 60000,
 	// Families with a single obvious correction: punctuation, spacing and apostrophes.
 	bulkFixCategories: ["apos", "nbsp", "unit", "esp", "typo", "num"],
