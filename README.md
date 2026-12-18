@@ -144,12 +144,14 @@ can fix them together.
   and **Fix all N issues of type …** (same Grammalecte family, such as `apos` or
   `nbsp`).
 - From the command palette: the three commands above.
+- From the issues panel: a *Bulk fixes* section pinned at the bottom lists what can be fixed in one go, one row per family ticked in the settings, then one row per rule with at least two fixable issues. Each button shows its count and runs the same bulk fix as the menu.
 
 Every fix goes through the same checks as a single suggestion: the text must be
 unchanged since the check, the replacement must be of reasonable length, and
 Markdown syntax is left alone. All the changes land in one transaction, so one
-undo reverts them all. Blanks at the start or the end of a line are never changed, since they can be a
-Markdown hard line break or a list indentation. Issues that cannot be fixed safely are left alone and
+undo reverts them all. Blanks at the start of a line are never changed, since they are a list
+indentation; at the end of a line, only two or more spaces followed by a line of text are left alone,
+since they are a Markdown hard line break. Issues that cannot be fixed safely are left alone and
 counted in the notice, for instance `12 fixed, 3 left alone (3 with several
 suggestions)`.
 
@@ -175,6 +177,8 @@ Nothing is hard-coded. The *Bulk fixes* settings decide what is corrected:
 | **Spelling mistakes** | Report unknown words |
 | **Ignore Markdown syntax** | Blank out code, math, link targets and frontmatter before checking |
 | **Ignore phonetic transcriptions** | Skip text between slashes or square brackets that holds phonetic alphabet (IPA) symbols, such as `/likɔtʃe/`. On by default; text without any IPA symbol is still checked |
+| **Read link names in their sentence** | Read a wikilink without an alias as its name, so the sentence stays correct for Grammalecte. On by default |
+| **No capital letter at the start of a list item** | Do not ask for a capital letter on the first word of a list item. On by default |
 | **Maximum note length** | Characters checked in one pass; longer notes are checked up to this limit and the status bar says `partial` |
 | **Personal dictionary** | Words never reported as misspelled: a list with a button to remove each word, and a field to add some (several at once when pasted, one per line or separated by commas) |
 | **Ignored rules** | Grammalecte rule ids never reported, edited the same way |

@@ -27,7 +27,15 @@ import { addEntries, removeEntry, sortedEntries, type AddOptions, type AddResult
 import { engineStatus, installEngine, removeEngine } from "../engine/installer";
 
 type ServerKey = "localServerUrl" | "remoteServerUrl";
-type ToggleKey = "checkAsYouType" | "checkGrammar" | "checkSpelling" | "ignoreMarkdownSyntax" | "ignorePhonetics" | "cardShortcuts";
+type ToggleKey =
+	| "checkAsYouType"
+	| "checkGrammar"
+	| "checkSpelling"
+	| "ignoreMarkdownSyntax"
+	| "ignorePhonetics"
+	| "readLinkNames"
+	| "ignoreListItemCapital"
+	| "cardShortcuts";
 
 /** One row of the tab, described once and shown by both rendering paths. */
 interface Row {
@@ -258,6 +266,16 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						t("settings.checking.ignorePhonetics"),
 						t("settings.checking.ignorePhoneticsDesc"),
 						"ignorePhonetics",
+					),
+					this.toggleRow(
+						t("settings.checking.readLinkNames"),
+						t("settings.checking.readLinkNamesDesc"),
+						"readLinkNames",
+					),
+					this.toggleRow(
+						t("settings.checking.ignoreListCapital"),
+						t("settings.checking.ignoreListCapitalDesc"),
+						"ignoreListItemCapital",
 					),
 					{
 						name: t("settings.checking.maxLength"),

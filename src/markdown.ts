@@ -115,7 +115,21 @@ const BLANKED: RegExp[] = [
 	/~~|\*\*|__|==|\*|_/g, // emphasis markers
 ];
 
-export function maskMarkdown(text: string): string {
+export interface MarkdownMaskOptions {
+	/**
+	 * Keep the name of a plain wikilink in the text Grammalecte reads, so the sentence around it
+	 * stays whole. The name is moved to the start of the link and the rest is blanked, which
+	 * keeps every offset after the link. Whatever overlaps the link is never reported.
+	 */
+	linkNames?: boolean;
+}
+
+/** What Obsidian shows for a wikilink target: the note name, or the heading or block for a same-note link. */
+function shownLinkName(target: string): string {
+	return (target.replace(/^[#^]+/, "").split(/[#^]/)[0] ?? "").trim();
+}
+
+export function maskMarkdown(text: string, options: MarkdownMaskOptions = {}): string {
 	let masked = text.replace(FRONTMATTER, blank);
 	masked = blankFencedCode(masked);
 	masked = blankIndentedCode(masked);
@@ -124,8 +138,11 @@ export function maskMarkdown(text: string): string {
 	// written alias or caption is kept, exactly where it sits.
 	masked = masked.replace(
 		/(!?)\[\[([^\]|\n]*)(?:\|([^\]\n]*))?\]\]/g,
-		(m, embed: string, target: string, alias?: string) =>
-			alias === undefined ? blank(m) : keepRange(m, embed.length + 2 + target.length + 1, alias.length),
+		(m, embed: string, target: string, alias?: string) => {
+			if (alias !== undefined) return keepRange(m, embed.length + 2 + target.length + 1, alias.length);
+			const name = embed === "" && options.linkNames ? shownLinkName(target) : "";
+			return name === "" ? blank(m) : name + " ".repeat(m.length - name.length);
+		},
 	);
 	// Links: keep the human-readable part exactly where it sits, blank the target.
 	masked = masked.replace(/(!?)\[([^\]\n]*)\]\([^)\n]*\)/g, (m, embed: string, label: string) =>
@@ -201,11 +218,13 @@ export interface MaskOptions {
 	markdown: boolean;
 	phonetics: boolean;
 	patterns: readonly RegExp[];
+	/** Let Grammalecte read the name of a wikilink in its sentence (see `MarkdownMaskOptions`). */
+	linkNames?: boolean;
 }
 
 /** The text Grammalecte is given: Markdown syntax, transcriptions and user patterns replaced by spaces. */
 export function maskText(text: string, options: MaskOptions): string {
-	let masked = options.markdown ? maskMarkdown(text) : text;
+	let masked = options.markdown ? maskMarkdown(text, { linkNames: options.linkNames === true }) : text;
 	if (options.phonetics) masked = blankMatches(masked, text, PHONETIC_PATTERN);
 	for (const pattern of options.patterns) masked = blankMatches(masked, text, pattern);
 	return masked;

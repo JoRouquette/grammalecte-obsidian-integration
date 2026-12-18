@@ -2,6 +2,7 @@ import { Notice } from "obsidian";
 import { t } from "./i18n";
 import type { EditorView } from "@codemirror/view";
 import { clearIssuesEffect, setIssuesEffect } from "./editor/extension";
+import { isListItemCapital, isMaskArtifact } from "./issueFilters";
 import { compilePatterns, maskText } from "./markdown";
 import { truncateText } from "./offsets";
 import { countBreakdown } from "./status";
@@ -87,6 +88,7 @@ export class Checker {
 			markdown: this.settings.ignoreMarkdownSyntax,
 			phonetics: this.settings.ignorePhonetics,
 			patterns: compilePatterns(this.settings.ignoredPatterns),
+			linkNames: this.settings.readLinkNames,
 		});
 		const issues = await provider.check(source, {
 			grammar: this.settings.checkGrammar,
@@ -105,6 +107,9 @@ export class Checker {
 			}))
 			// A range that covers masked text (a link target, code, maths, a transcription) is dropped: an accepted fix would rewrite it.
 			.filter((issue) => !coversMaskedText(text, source, issue.from, issue.to))
+			// Blanks that only stand for masked markers are not a double space.
+			.filter((issue) => !isMaskArtifact(text, source, issue))
+			.filter((issue) => !(this.settings.ignoreListItemCapital && isListItemCapital(text, issue)))
 			.filter(
 				(issue) =>
 					!ignoredRules.has(issue.ruleId) &&

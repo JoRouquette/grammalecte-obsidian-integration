@@ -2,6 +2,8 @@ import { ItemView, Notice, Platform, setIcon, type WorkspaceLeaf } from "obsidia
 import { EditorView } from "@codemirror/view";
 import type GrammalectePlugin from "../main";
 import { applyIssueReplacement } from "../editor/apply";
+import { byCategories, byRule, categoryLabel, type BulkOptions } from "../editor/bulk";
+import { runBulkFix } from "../editor/bulkRun";
 import { allIssues } from "../editor/extension";
 import { debounce } from "../debounce";
 import { t, type TranslationKey } from "../i18n";
@@ -19,6 +21,7 @@ import {
 	type PanelEntry,
 	type PanelFilter,
 } from "./panelLogic";
+import { bulkGroups } from "./dockLogic";
 
 export const VIEW_TYPE_ERRORS = "correcteur-grammalecte-issues";
 
@@ -51,6 +54,9 @@ export class ErrorsView extends ItemView {
 	private statusEl!: HTMLElement;
 	private filterButtons = new Map<PanelFilter, HTMLButtonElement>();
 	private body!: HTMLElement;
+	/** Bulk fixes, pinned under the list. */
+	private dock!: HTMLElement;
+	private dockOpen = true;
 	/** The note the list was drawn for: a different one starts again from the top. */
 	private shownFor: EditorView | null = null;
 	private shownPath: string | null = null;
@@ -84,6 +90,8 @@ export class ErrorsView extends ItemView {
 		this.buildToolbar(root);
 		this.body = root.createDiv({ cls: "grammalecte-panel-body" });
 		this.body.setAttr("tabindex", "-1");
+		this.dock = root.createDiv({ cls: "grammalecte-panel-dock" });
+		this.dock.hide();
 		this.stopListening = this.plugin.onIssuesChanged(() => this.scheduleRender.call());
 		this.render();
 		return Promise.resolve();
@@ -151,7 +159,23 @@ export class ErrorsView extends ItemView {
 			const row = active.closest(".grammalecte-panel-item");
 			if (row) keep = Array.from(this.body.querySelectorAll(".grammalecte-panel-item")).indexOf(row);
 		}
+		// The dock is rebuilt too: remember which of its controls had the focus (-1 for its title).
+		let dockFocus: number | undefined;
+		let dockBefore = 0;
+		if (active && this.dock.contains(active)) {
+			const buttons = Array.from(this.dock.querySelectorAll(".grammalecte-panel-dock-fix"));
+			dockBefore = buttons.length;
+			dockFocus = buttons.indexOf(active);
+		}
 		this.renderBody();
+		if (dockFocus !== undefined) {
+			const buttons = this.dock.querySelectorAll<HTMLElement>(".grammalecte-panel-dock-fix");
+			// Same rows as before: the same button. Rows that changed: the title, never a neighbour's fix button.
+			const sameRows = buttons.length === dockBefore && dockFocus >= 0;
+			const back = (sameRows ? buttons[dockFocus] : undefined) ?? this.dock.querySelector<HTMLElement>("summary");
+			(back ?? this.body).focus();
+			return;
+		}
 		if (keep === undefined || keep < 0) return;
 		const targets = this.body.querySelectorAll<HTMLElement>(".grammalecte-panel-go");
 		const target = targets[Math.min(keep, targets.length - 1)];
@@ -160,6 +184,8 @@ export class ErrorsView extends ItemView {
 
 	private renderBody(): void {
 		this.body.empty();
+		this.dock.empty();
+		this.dock.hide();
 		const view = this.plugin.panelEditorView();
 		if (!view) {
 			this.toolbar.hide();
@@ -195,6 +221,8 @@ export class ErrorsView extends ItemView {
 		if (outcome?.ok === false) this.body.createDiv({ cls: "grammalecte-panel-notice", text: t("panel.failed") });
 		if (outcome?.truncated) this.body.createDiv({ cls: "grammalecte-panel-notice", text: t("panel.partial") });
 
+		this.renderDock(view, issues);
+
 		const entries = buildEntries(issues, this.filter, (pos) => {
 			const line = view.state.doc.lineAt(pos);
 			return { number: line.number, from: line.from, text: line.text };
@@ -216,6 +244,55 @@ export class ErrorsView extends ItemView {
 				this.render(MAX_VISIBLE_ENTRIES);
 			});
 		}
+	}
+
+	/** Lists the bulk fixes the note offers, under the issues: the families ticked in the settings, then the most frequent rules. */
+	private renderDock(view: EditorView, issues: readonly Issue[]): void {
+		const groups = bulkGroups(view, issues, this.plugin.settings);
+		if (groups.families === 0 && groups.rules.length === 0) return;
+		this.dock.show();
+		this.dock.setAttr("role", "region");
+		this.dock.setAttr("aria-label", t("panel.bulkTitle"));
+		const details = this.dock.createEl("details", { cls: "grammalecte-panel-dock-details" });
+		details.open = this.dockOpen;
+		details.addEventListener("toggle", () => {
+			this.dockOpen = details.open;
+		});
+		details.createEl("summary", { cls: "grammalecte-panel-dock-title", text: t("panel.bulkTitle") });
+		const list = details.createDiv({ cls: "grammalecte-panel-dock-list" });
+		if (groups.families > 0) {
+			const { bulkFixCategories } = this.plugin.settings;
+			this.dockRow(view, list, t("panel.bulkFamilies"), undefined, groups.families, { match: byCategories(bulkFixCategories) });
+		}
+		for (const group of groups.rules) {
+			const tag = group.category ? categoryLabel(group.category) : undefined;
+			this.dockRow(view, list, group.message || tag || group.ruleId, group.message ? tag : undefined, group.count, { match: byRule(group.ruleId) });
+		}
+		if (groups.hidden > 0) {
+			list.createDiv({
+				cls: "grammalecte-panel-notice",
+				text: groups.hidden === 1 ? t("panel.bulkMoreOne") : t("panel.bulkMore", { count: groups.hidden }),
+			});
+		}
+	}
+
+	private dockRow(
+		view: EditorView,
+		list: HTMLElement,
+		label: string,
+		tag: string | undefined,
+		count: number,
+		options: Omit<BulkOptions, "ambiguity">,
+	): void {
+		const row = list.createDiv({ cls: "grammalecte-panel-dock-row" });
+		const text = row.createDiv({ cls: "grammalecte-panel-dock-text" });
+		if (tag) text.createDiv({ cls: "grammalecte-panel-dock-tag", text: tag });
+		text.createDiv({ text: label });
+		const button = row.createEl("button", { cls: "grammalecte-panel-dock-fix", text: t("panel.bulkFix", { count }) });
+		button.setAttr("aria-label", t("panel.bulkFixLabel", { count, label }));
+		button.addEventListener("click", () => {
+			runBulkFix(this.plugin, view, options);
+		});
 	}
 
 	private checkButton(parent: HTMLElement): void {

@@ -99,7 +99,7 @@ export function planBulkFix(view: Pick<BulkTarget, "state">, issues: readonly Is
 			plan.unsafe++;
 			continue;
 		}
-		// Spaces at the start or end of a line can carry meaning in Markdown (hard line break, list indentation).
+		// Indentation, and a hard line break (two spaces ending a line that goes on), carry meaning in Markdown.
 		if (isEdgeWhitespace(view.state, issue)) {
 			plan.unsafe++;
 			continue;
@@ -123,13 +123,25 @@ export function planBulkFix(view: Pick<BulkTarget, "state">, issues: readonly Is
 	return plan;
 }
 
-/** True when the issue is only blanks standing at the start or at the end of a line. */
+/** How far ahead the line after a run of blanks is looked at, to tell a hard line break from stray blanks. */
+const NEXT_LINE_LOOKAHEAD = 2000;
+
+/**
+ * True when the issue is blanks that Markdown may read as something: the indentation of a line,
+ * or a hard line break. Stray blanks at the end of a line (one space, or before a blank line or
+ * the end of the note) are plain typos and can go.
+ */
 function isEdgeWhitespace(state: BulkTarget["state"], issue: Issue): boolean {
 	if (!/^[ \t]+$/.test(issue.word)) return false;
 	const before = issue.from === 0 ? "\n" : state.sliceDoc(issue.from - 1, issue.from);
-	const after = state.sliceDoc(issue.to, issue.to + 1);
+	if (before === "\n") return true;
+	const rest = state.sliceDoc(issue.to, issue.to + NEXT_LINE_LOOKAHEAD);
 	// sliceDoc gives "" past the end of the document: the blanks then end the last line.
-	return before === "\n" || after === "" || after === "\n" || after === "\r";
+	const lineBreak = rest.indexOf("\n");
+	if (rest !== "" && lineBreak !== 0 && !(lineBreak === 1 && rest.startsWith("\r"))) return false;
+	if (!/ {2}$/.test(issue.word)) return false;
+	const nextLine = lineBreak === -1 ? "" : (rest.slice(lineBreak + 1).split("\n")[0] ?? "");
+	return /\S/.test(nextLine);
 }
 
 /** Applies a plan in one transaction, so a single undo reverts all of it. Returns the number of issues fixed. */

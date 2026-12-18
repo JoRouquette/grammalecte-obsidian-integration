@@ -454,3 +454,67 @@ describe("Checker phonetic and pattern masking", () => {
 		expect((await checker.check(text)).map((i) => i.ruleId)).toEqual(["in-transcription"]);
 	});
 });
+
+describe("Checker.check on Markdown notes", () => {
+	function providerSeeing(issues: Issue[]) {
+		const seen: string[] = [];
+		const provider = {
+			check: vi.fn((text: string) => {
+				seen.push(text);
+				return Promise.resolve(issues);
+			}),
+			unload: vi.fn(),
+		};
+		createProvider.mockReturnValue(provider);
+		return seen;
+	}
+
+	it("lets Grammalecte read the name of a link, so an apostrophe stays against it", async () => {
+		const seen = providerSeeing([]);
+		const checker = new Checker(fakePlugin({ ignoreMarkdownSyntax: true, readLinkNames: true }) as never);
+		await checker.check("Voici l'[[Arali]] est");
+		expect(seen[0]).toBe(`Voici l'Arali${" ".repeat("[[Arali]]".length - "Arali".length)} est`);
+	});
+
+	it("blanks the whole link when the option is off", async () => {
+		const seen = providerSeeing([]);
+		const checker = new Checker(fakePlugin({ ignoreMarkdownSyntax: true, readLinkNames: false }) as never);
+		await checker.check("Voici l'[[Arali]] est");
+		expect(seen[0]).toBe(`Voici l'${" ".repeat(9)} est`);
+	});
+
+	it("drops an issue that overlaps the name of a link", async () => {
+		const text = "Voici l'[[Arali]] est";
+		const start = text.indexOf("Arali");
+		providerSeeing([issue({ kind: "spelling", from: start - 2, to: start - 2 + 5, ruleId: "spelling" })]);
+		const checker = new Checker(fakePlugin({ ignoreMarkdownSyntax: true, readLinkNames: true }) as never);
+		expect(await checker.check(text)).toEqual([]);
+	});
+
+	it("does not ask for a capital letter on the first word of a list item, unless told to", async () => {
+		const text = "Liste :\n- arcanique, provient";
+		const from = text.indexOf("arcanique");
+		const capital = issue({ from, to: from + 9, ruleId: "majuscule_début_paragraphe" });
+		providerSeeing([capital]);
+		const quiet = new Checker(fakePlugin({ ignoreMarkdownSyntax: true, ignoreListItemCapital: true }) as never);
+		expect(await quiet.check(text)).toEqual([]);
+		providerSeeing([capital]);
+		const strict = new Checker(fakePlugin({ ignoreMarkdownSyntax: true, ignoreListItemCapital: false }) as never);
+		expect((await strict.check(text)).map((i) => i.word)).toEqual(["arcanique"]);
+	});
+
+	it("keeps the capital letter rule for a paragraph", async () => {
+		const text = "arcanique est un mot";
+		providerSeeing([issue({ from: 0, to: 9, ruleId: "majuscule_début_paragraphe" })]);
+		const checker = new Checker(fakePlugin({ ignoreMarkdownSyntax: true, ignoreListItemCapital: true }) as never);
+		expect(await checker.check(text)).toHaveLength(1);
+	});
+
+	it("drops a double space that is only a masked emphasis marker followed by a space", async () => {
+		const text = "- *chaînes* : trajectoires";
+		const from = text.indexOf("* ");
+		providerSeeing([issue({ from, to: from + 2, ruleId: "esp_milieu_ligne" })]);
+		const checker = new Checker(fakePlugin({ ignoreMarkdownSyntax: true }) as never);
+		expect(await checker.check(text)).toEqual([]);
+	});
+});

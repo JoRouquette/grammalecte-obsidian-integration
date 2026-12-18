@@ -13,7 +13,7 @@ Correction grammaticale et orthographique du français dans Obsidian, avec
 - Un clic sur un soulignement ouvre une carte avec l'explication de Grammalecte, les corrections proposées et les actions (ignorer la règle, ajouter le mot au dictionnaire). Une fois la carte ouverte, tout se fait aussi au clavier : chiffres pour les suggestions, lettres pour les actions.
 - Un panneau latéral liste toutes les fautes de la note, avec filtre grammaire ou orthographe, accès direct à la faute et correction en un clic pour la grammaire.
 - Vérification à la demande, ou pendant la frappe (avec délai) si vous l'activez.
-- Correction groupée : toutes les apostrophes typographiques ou toutes les espaces insécables d'une note d'un seul geste, annulable d'un seul Ctrl+Z.
+- Correction groupée : toutes les apostrophes typographiques ou toutes les espaces insécables d'une note d'un seul geste, annulable d'un seul Ctrl+Z. Le panneau latéral liste en bas les corrections groupées possibles.
 - Trois moteurs interchangeables, dont un qui fonctionne hors ligne et sur mobile.
 - Interface en français ou en anglais, au choix (réglage *Interface language*, qui suit Obsidian par défaut).
 - Le Markdown est pris en compte : code, maths, cibles de liens et frontmatter ne sont pas vérifiés.
