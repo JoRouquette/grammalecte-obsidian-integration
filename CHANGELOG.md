@@ -1,3 +1,9 @@
+## [1.8.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.7.0...1.8.0) (2026-12-18)
+
+### Features
+
+* read wikilink names, fix trailing blanks in bulk fixes and add a bulk fix dock ([56a423d](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/56a423d2e7e45380026ef52a196621c505436f04))
+
 ## [1.7.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.6.0...1.7.0) (2026-12-18)
 
 ### Features
