@@ -1,3 +1,10 @@
+## [1.8.1](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.8.0...1.8.1) (2026-12-19)
+
+### Bug Fixes
+
+* address review findings on the dock, the tab_* filter and the reading view switch ([b35636a](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/b35636a1edfc09811782824e8b73e416f210f310))
+* stop false positives on masked Markdown and rework the bulk fix dock ([a0ea476](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/a0ea476806ba3db49368fbed6961714e2779baae))
+
 ## [1.8.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.7.0...1.8.0) (2026-12-18)
 
 ### Features
