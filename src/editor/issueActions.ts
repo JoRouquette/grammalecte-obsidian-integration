@@ -2,7 +2,7 @@ import { Notice } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import type GrammalectePlugin from "../main";
 import { applyIssueReplacement } from "./apply";
-import { byCategories, byRule, categoryLabel, planBulkFix } from "./bulk";
+import { byCategories, byRule, knownCategoryLabel, planBulkFix } from "./bulk";
 import { runBulkFix } from "./bulkRun";
 import { allIssues } from "./extension";
 import { t } from "../i18n";
@@ -64,7 +64,9 @@ export function bulkActions(plugin: GrammalectePlugin, view: EditorView, issue: 
 	if (category && categoryCount > ruleCount && categoryCount > 1) {
 		actions.push({
 			id: "fixCategory",
-			label: t("menu.fixCategory", { count: categoryCount, label: categoryLabel(category) }),
+			label: knownCategoryLabel(category)
+				? t("menu.fixCategory", { count: categoryCount, label: knownCategoryLabel(category) ?? "" })
+				: t("menu.fixCategoryUnnamed", { count: categoryCount }),
 			icon: "replace-all",
 			key: "t",
 			run: () => {

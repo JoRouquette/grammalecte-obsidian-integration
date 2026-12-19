@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { EditorState } from "@codemirror/state";
-import { applyBulkFix, byCategories, categoryLabel, byRule, describeBulkFix, planBulkFix, type BulkOptions } from "../src/editor/bulk";
+import { applyBulkFix, byCategories, categoryLabel, knownCategoryLabel, byRule, describeBulkFix, planBulkFix, type BulkOptions } from "../src/editor/bulk";
 import type { Issue } from "../src/types";
 
 const NBSP = "\u00a0";
@@ -217,6 +217,8 @@ describe("planBulkFix edge cases", () => {
 		expect(categoryLabel("constructor")).toBe("constructor");
 		expect(categoryLabel("__proto__")).toBe("__proto__");
 		expect(categoryLabel("apos")).toBe("typographic apostrophe");
+		expect(knownCategoryLabel("gn")).toBe("agreement (gender, number)");
+		expect(knownCategoryLabel("inconnue")).toBeUndefined();
 	});
 });
 

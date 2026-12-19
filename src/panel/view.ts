@@ -2,7 +2,7 @@ import { ItemView, Notice, Platform, setIcon, type WorkspaceLeaf } from "obsidia
 import { EditorView } from "@codemirror/view";
 import type GrammalectePlugin from "../main";
 import { applyIssueReplacement } from "../editor/apply";
-import { byCategories, byRule, categoryLabel, type BulkOptions } from "../editor/bulk";
+import { byCategories, byRules, knownCategoryLabel, type BulkOptions } from "../editor/bulk";
 import { runBulkFix } from "../editor/bulkRun";
 import { allIssues } from "../editor/extension";
 import { debounce } from "../debounce";
@@ -13,6 +13,7 @@ import {
 	PANEL_FILTERS,
 	buildEntries,
 	countByKind,
+	filterIssues,
 	invisibleKind,
 	limitEntries,
 	showInvisibles,
@@ -221,7 +222,8 @@ export class ErrorsView extends ItemView {
 		if (outcome?.ok === false) this.body.createDiv({ cls: "grammalecte-panel-notice", text: t("panel.failed") });
 		if (outcome?.truncated) this.body.createDiv({ cls: "grammalecte-panel-notice", text: t("panel.partial") });
 
-		this.renderDock(view, issues);
+		// The dock follows the Grammar/Spelling filter, like the list: a filter that hides every grammar issue leaves nothing to fix in bulk.
+		this.renderDock(view, filterIssues(issues, this.filter));
 
 		const entries = buildEntries(issues, this.filter, (pos) => {
 			const line = view.state.doc.lineAt(pos);
@@ -252,21 +254,25 @@ export class ErrorsView extends ItemView {
 		if (groups.families === 0 && groups.rules.length === 0) return;
 		this.dock.show();
 		this.dock.setAttr("role", "region");
-		this.dock.setAttr("aria-label", t("panel.bulkTitle"));
+		// Named by its title, not by an aria-label: Obsidian shows an aria-label as a tooltip, which would cover every row.
+		this.dock.setAttr("aria-labelledby", "grammalecte-panel-dock-title");
 		const details = this.dock.createEl("details", { cls: "grammalecte-panel-dock-details" });
 		details.open = this.dockOpen;
 		details.addEventListener("toggle", () => {
 			this.dockOpen = details.open;
 		});
-		details.createEl("summary", { cls: "grammalecte-panel-dock-title", text: t("panel.bulkTitle") });
+		const title = details.createEl("summary", { cls: "grammalecte-panel-dock-title", text: t("panel.bulkTitle") });
+		title.id = "grammalecte-panel-dock-title";
 		const list = details.createDiv({ cls: "grammalecte-panel-dock-list" });
 		if (groups.families > 0) {
 			const { bulkFixCategories } = this.plugin.settings;
-			this.dockRow(view, list, t("panel.bulkFamilies"), undefined, groups.families, { match: byCategories(bulkFixCategories) });
+			this.dockRow(view, list, t("panel.bulkFamilies"), undefined, groups.families, t("panel.bulkFamiliesTip", { count: groups.families }), { match: byCategories(bulkFixCategories) });
 		}
 		for (const group of groups.rules) {
-			const tag = group.category ? categoryLabel(group.category) : undefined;
-			this.dockRow(view, list, group.message || tag || group.ruleId, group.message ? tag : undefined, group.count, { match: byRule(group.ruleId) });
+			const tag = group.category ? knownCategoryLabel(group.category) : undefined;
+			const example = group.example.trim() || showInvisibles(group.example);
+			const tip = t("panel.bulkRuleTip", { count: group.count, example });
+			this.dockRow(view, list, group.message || tag || t("panel.bulkRuleUnnamed"), group.message ? tag : undefined, group.count, group.message ? `${group.message} ${tip}` : tip, { match: byRules(group.ruleIds) }, t("panel.bulkExample", { example }));
 		}
 		if (groups.hidden > 0) {
 			list.createDiv({
@@ -282,16 +288,21 @@ export class ErrorsView extends ItemView {
 		label: string,
 		tag: string | undefined,
 		count: number,
+		tip: string,
 		options: Omit<BulkOptions, "ambiguity">,
+		example?: string,
 	): void {
 		const row = list.createDiv({ cls: "grammalecte-panel-dock-row" });
+		// Obsidian shows the closest aria-label on hover: the row's own, not the dock's.
+		row.setAttr("aria-label", tip);
 		const text = row.createDiv({ cls: "grammalecte-panel-dock-text" });
 		if (tag) text.createDiv({ cls: "grammalecte-panel-dock-tag", text: tag });
-		text.createDiv({ text: label });
+		text.createDiv({ cls: "grammalecte-panel-dock-label", text: label });
+		if (example) text.createDiv({ cls: "grammalecte-panel-dock-example", text: example });
 		const button = row.createEl("button", { cls: "grammalecte-panel-dock-fix", text: t("panel.bulkFix", { count }) });
 		button.setAttr("aria-label", t("panel.bulkFixLabel", { count, label }));
 		button.addEventListener("click", () => {
-			runBulkFix(this.plugin, view, options);
+			void this.plugin.ensureEditing(view).then(() => runBulkFix(this.plugin, view, options));
 		});
 	}
 
@@ -310,25 +321,26 @@ export class ErrorsView extends ItemView {
 		go.setAttr("role", "button");
 		go.setAttr("tabindex", "0");
 		const kind = t(issue.kind === "spelling" ? "panel.kindSpelling" : "panel.kindGrammar");
-		// A role=button hides its children from screen readers: the name must carry the explanation too.
-		const wordKind = invisibleKind(issue.word);
-		const spoken = wordKind ? t(INVISIBLE_LABELS[wordKind]) : issue.word;
-		const explanation = issue.kind === "spelling" ? t("panel.unknownWord", { word: spoken }) : issue.message;
-		go.setAttr("aria-label", `${t("panel.show", { line: entry.line, kind, text: spoken })}. ${explanation}`);
+		// Named by its own content (aria-labelledby), not by an aria-label: Obsidian would show that label as a long tooltip over the card.
+		const idBase = `grammalecte-panel-item-${index}`;
+		go.setAttr("aria-labelledby", `${idBase}-head ${idBase}-context ${idBase}-message`);
 
 		const head = go.createDiv({ cls: "grammalecte-panel-item-head" });
+		head.id = `${idBase}-head`;
 		head.createSpan({ cls: "grammalecte-panel-badge", text: kind });
 		head.createSpan({ cls: "grammalecte-panel-line", text: t("panel.line", { line: entry.line }) });
 
 		const context = go.createDiv({ cls: "grammalecte-panel-excerpt" });
+		context.id = `${idBase}-context`;
 		context.createSpan({ text: excerpt.before });
 		context.createEl("mark", { cls: `grammalecte-panel-match is-${issue.kind}`, text: showInvisibles(excerpt.match) });
 		context.createSpan({ text: excerpt.after });
 
-		go.createDiv({
+		const message = go.createDiv({
 			cls: "grammalecte-panel-message-text",
 			text: issue.kind === "spelling" ? t("panel.unknownWord", { word: issue.word }) : issue.message,
 		});
+		message.id = `${idBase}-message`;
 
 		const suggestion = issue.suggestions[0];
 		if (suggestion !== undefined) {
@@ -337,10 +349,10 @@ export class ErrorsView extends ItemView {
 			const fix = row.createEl("button", { cls: "grammalecte-panel-fix", text: label });
 			if (invisible) fix.addClass("is-invisible");
 			fix.setAttr("aria-label", t("panel.fix", { suggestion: label }));
-			fix.addEventListener("click", () => this.fix(view, issue, suggestion, index));
+			fix.addEventListener("click", () => void this.fix(view, issue, suggestion, index));
 		}
 
-		const reveal = () => this.reveal(view, issue, index);
+		const reveal = () => void this.reveal(view, issue, index);
 		go.addEventListener("click", reveal);
 		go.addEventListener("keydown", (event) => {
 			if (event.key === "Enter" || event.key === " ") {
@@ -351,7 +363,7 @@ export class ErrorsView extends ItemView {
 	}
 
 	/** Selects the faulty text in the note and brings it into view. */
-	private reveal(view: EditorView, issue: Issue, index: number): void {
+	private async reveal(view: EditorView, issue: Issue, index: number): Promise<void> {
 		const length = view.state.doc.length;
 		const stale =
 			issue.from < 0 ||
@@ -359,6 +371,14 @@ export class ErrorsView extends ItemView {
 			issue.from >= issue.to ||
 			view.state.sliceDoc(issue.from, issue.to) !== issue.word;
 		if (stale) {
+			new Notice(t("menu.staleSuggestion"));
+			this.render(index);
+			return;
+		}
+		// In reading view there is no cursor to move: switch the note to editing first.
+		await this.plugin.ensureEditing(view);
+		// The note may have changed while the pane switched: check again before moving the selection.
+		if (view.state.sliceDoc(issue.from, issue.to) !== issue.word) {
 			new Notice(t("menu.staleSuggestion"));
 			this.render(index);
 			return;
@@ -373,7 +393,8 @@ export class ErrorsView extends ItemView {
 		if (Platform.isMobile) this.app.workspace.rightSplit.collapse();
 	}
 
-	private fix(view: EditorView, issue: Issue, replacement: string, index: number): void {
+	private async fix(view: EditorView, issue: Issue, replacement: string, index: number): Promise<void> {
+		await this.plugin.ensureEditing(view);
 		const result = applyIssueReplacement(view, issue, replacement);
 		if (result === "stale") new Notice(t("menu.staleSuggestion"));
 		else if (result === "unsafe") new Notice(t("menu.unsafeSuggestion"));

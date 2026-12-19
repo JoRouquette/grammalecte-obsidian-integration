@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { bulkGroups } from "../src/panel/dockLogic";
+import { filterIssues } from "../src/panel/panelLogic";
 import type { Issue } from "../src/types";
 
 function viewOf(doc: string) {
@@ -38,7 +39,7 @@ describe("bulkGroups", () => {
 		];
 		const groups = bulkGroups(viewOf(doc), all, settings);
 		expect(groups.families).toBe(3);
-		expect(groups.rules).toEqual([{ ruleId: "esp_milieu_ligne", message: "Espaces en trop", category: "esp", count: 3 }]);
+		expect(groups.rules).toEqual([{ ruleId: "esp_milieu_ligne", ruleIds: ["esp_milieu_ligne"], message: "Espaces en trop", category: "esp", count: 3, example: "  " }]);
 		expect(groups.hidden).toBe(0);
 	});
 
@@ -75,5 +76,27 @@ describe("bulkGroups", () => {
 		const groups = bulkGroups(viewOf(doc), all, { ...settings, bulkFixCategories: [] }, 2);
 		expect(groups.rules.map((rule) => [rule.ruleId, rule.count])).toEqual([["b", 4], ["c", 3]]);
 		expect(groups.hidden).toBe(1);
+	});
+
+	it("offers nothing under the Spelling filter and the same fixes under Grammar", () => {
+		const doc = "a  b  c  d";
+		const spelling: Issue[] = [{ kind: "spelling", from: 0, to: 1, message: "", suggestions: ["x"], ruleId: "orth", word: "a" }];
+		const all = [...issues(doc, "  ", 3, { ruleId: "esp_milieu_ligne", message: "Espaces en trop" }), ...spelling];
+		const view = viewOf(doc);
+		expect(bulkGroups(view, filterIssues(all, "spelling"), settings)).toEqual({ families: 0, rules: [], hidden: 0 });
+		expect(bulkGroups(view, filterIssues(all, "grammar"), settings)).toEqual(bulkGroups(view, all, settings));
+	});
+
+	it("merges the rules that show the same message in the same family into one row", () => {
+		const doc = "a  b  c  d  e  f";
+		const first = issues(doc, "  ", 3, { ruleId: "nbsp_a", message: "Il manque un espace insécable.", category: "nbsp" });
+		const second = issues(doc, "  ", 5, { ruleId: "nbsp_b", message: "Il manque un espace insécable.", category: "nbsp" }).slice(3);
+		const other = issues(doc, "  ", 5, { ruleId: "esp_x", message: "Autre chose.", category: "esp" }).slice(3);
+		const groups = bulkGroups(viewOf(doc), [...first, ...second, ...other], settings, 20);
+		const merged = groups.rules.find((rule) => rule.ruleIds.includes("nbsp_a"));
+		expect([...(merged?.ruleIds ?? [])].sort()).toEqual(["nbsp_a", "nbsp_b"]);
+		expect(groups.rules.filter((rule) => rule.message === "Il manque un espace insécable.")).toHaveLength(1);
+		expect(merged?.count).toBe(5);
+		expect(merged?.example).toBe("  ");
 	});
 });

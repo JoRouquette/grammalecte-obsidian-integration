@@ -3,8 +3,8 @@ import type { Issue } from "./types";
 /** Rules that ask for a capital letter where a paragraph starts. */
 const CAPITAL_AT_START_RULES: ReadonlySet<string> = new Set(["majuscule_début_paragraphe"]);
 
-/** Rules that complain about too many blanks in a row (`esp_milieu_ligne`, ...). */
-const SPACE_COUNT_RULES = /^esp_/;
+/** Rules that complain about blanks: too many in a row (`esp_milieu_ligne`, ...) or at the edge of a line (`tab_début_ligne`, `tab_fin_ligne`). */
+const SPACE_COUNT_RULES = /^(?:esp|tab)_/;
 
 /** What can stand before the first word of a list item: quote marks, the bullet or number, a task box, emphasis markers. */
 const LIST_ITEM_PREFIX = /^(?:[ \t]*>)*[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?[*_~=]*$/;
@@ -15,13 +15,15 @@ const LIST_ITEM_PREFIX = /^(?:[ \t]*>)*[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\]
  * there, so there is nothing to correct.
  */
 export function isMaskArtifact(text: string, masked: string, issue: Pick<Issue, "from" | "to" | "ruleId">): boolean {
-	// Only the rules that count blanks: a rule that asks for a no-break space there is right.
+	// Only the rules that count or place blanks: a rule that asks for a no-break space there is right.
 	if (!SPACE_COUNT_RULES.test(issue.ruleId)) return false;
 	const visible = masked.slice(issue.from, issue.to);
 	if (!/^\s+$/.test(visible)) return false;
 	const original = text.slice(issue.from, issue.to);
 	if (original === visible) return false;
-	return original.replace(/\S/g, "").length <= 1;
+	// A run of two blanks is the defect of esp_*; a single real blank is already the defect of tab_*, so there the real text must hold none.
+	const realBlanks = original.replace(/\S/g, "").length;
+	return realBlanks <= (issue.ruleId.startsWith("tab_") ? 0 : 1);
 }
 
 /** True for a "capital letter at the start of a paragraph" issue sitting on the first word of a list item. */

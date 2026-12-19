@@ -26,6 +26,17 @@ export const issuesField = StateField.define<DecorationSet>({
 	},
 	update(decorations, transaction) {
 		let next = decorations.map(transaction.changes);
+		if (transaction.docChanged) {
+			// An issue whose text was corrected, or edited, no longer describes the note: drop it now, so the
+			// panel and the next fix never land on a stale entry. The next check brings back what is still wrong.
+			const doc = transaction.state.doc;
+			next = next.update({
+				filter: (from, to, value) => {
+					const issue = (value.spec as Partial<IssueSpec>).issue;
+					return !issue || doc.sliceString(from, to) === issue.word;
+				},
+			});
+		}
 		for (const effect of transaction.effects) {
 			if (effect.is(clearIssuesEffect)) {
 				next = Decoration.none;

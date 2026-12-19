@@ -245,17 +245,18 @@ body.grammalecte-spelling-solid .grammalecte-issue-spelling {
 	display: flex;
 	flex-direction: column;
 	gap: var(--size-4-2);
+	/* A fixed frame: only the list scrolls, so the dock stays at the bottom and nothing slides under it. */
+	box-sizing: border-box;
+	height: 100%;
+	overflow: hidden;
 }
 
 .grammalecte-panel-toolbar-wrap {
 	display: flex;
 	flex-direction: column;
 	gap: var(--size-4-2);
-	position: sticky;
-	top: 0;
-	z-index: 1;
+	flex: 0 0 auto;
 	padding-bottom: var(--size-4-2);
-	background-color: var(--background-primary);
 }
 
 .grammalecte-panel-status {
@@ -279,6 +280,9 @@ body.grammalecte-spelling-solid .grammalecte-issue-spelling {
 	display: flex;
 	flex-direction: column;
 	gap: var(--size-4-2);
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
 }
 
 .grammalecte-panel-notice {
@@ -413,12 +417,9 @@ body.grammalecte-spelling-solid .grammalecte-issue-spelling {
 	cursor: pointer;
 }
 
-/* Bulk fixes, pinned under the list of issues. */
+/* Bulk fixes, pinned under the list of issues: the foot of the panel frame, outside the scrolling list. */
 .grammalecte-panel-dock {
-	position: sticky;
-	bottom: 0;
-	z-index: 1;
-	margin-top: auto;
+	flex: 0 0 auto;
 	padding-top: var(--size-4-2);
 	border-top: 1px solid var(--background-modifier-border);
 	background-color: var(--background-primary);
@@ -433,9 +434,9 @@ body.grammalecte-spelling-solid .grammalecte-issue-spelling {
 	display: flex;
 	flex-direction: column;
 	gap: var(--size-2-3);
-	max-height: 40vh;
+	max-height: 25vh;
 	overflow-y: auto;
-	margin-top: var(--size-4-2);
+	margin-top: var(--size-2-3);
 }
 
 .grammalecte-panel-dock-row {
@@ -447,12 +448,31 @@ body.grammalecte-spelling-solid .grammalecte-issue-spelling {
 }
 
 .grammalecte-panel-dock-text {
+	min-width: 0;
 	overflow-wrap: anywhere;
+}
+
+/* Two lines at most: the full message is in the row's tooltip. */
+.grammalecte-panel-dock-label {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow: hidden;
 }
 
 .grammalecte-panel-dock-tag {
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
+}
+
+.grammalecte-panel-dock-example {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-family: var(--font-monospace);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .grammalecte-panel-dock-fix {

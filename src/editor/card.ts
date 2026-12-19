@@ -1,7 +1,7 @@
 import { Platform, setIcon } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import type GrammalectePlugin from "../main";
-import { categoryLabel } from "./bulk";
+import { knownCategoryLabel } from "./bulk";
 import { MAX_DIGIT_SHORTCUTS, MAX_SUGGESTIONS, placeCard, resolveCardKey } from "./cardLogic";
 import { applySuggestion, bulkActions, issueActions, suggestionsFor, type IssueAction } from "./issueActions";
 import { t } from "../i18n";
@@ -55,9 +55,8 @@ export async function showIssueCard(
 		cls: `grammalecte-card-badge is-${issue.kind}`,
 		text: issue.kind === "spelling" ? t("card.spelling") : t("card.grammar"),
 	});
-	if (issue.kind === "grammar" && issue.category) {
-		header.createSpan({ cls: "grammalecte-card-category", text: categoryLabel(issue.category) });
-	}
+	const family = issue.kind === "grammar" && issue.category ? knownCategoryLabel(issue.category) : undefined;
+	if (family) header.createSpan({ cls: "grammalecte-card-category", text: family });
 	const message = card.createDiv({
 		cls: "grammalecte-card-message",
 		text: issue.kind === "spelling" ? t("card.unknownWord", { word: issue.word }) : issue.message,
