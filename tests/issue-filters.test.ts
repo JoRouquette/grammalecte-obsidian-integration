@@ -29,6 +29,24 @@ describe("isMaskArtifact", () => {
 		expect(isMaskArtifact(plain, mask(plain), { from: 2, to: 4, ruleId: SPACES })).toBe(false);
 	});
 
+	it("drops the blank left by a leading emphasis marker that Grammalecte reads as a line indent", () => {
+		const text = "*Lieux* : Toulouse";
+		expect(isMaskArtifact(text, mask(text), { from: 0, to: 1, ruleId: "tab_début_ligne" })).toBe(true);
+	});
+
+	it("drops the blanks left by a trailing emphasis marker that Grammalecte reads as trailing spaces", () => {
+		const text = "Un mot en **gras**";
+		const from = text.indexOf("**gras**") + 6;
+		expect(isMaskArtifact(text, mask(text), { from, to: text.length, ruleId: "tab_fin_ligne" })).toBe(true);
+	});
+
+	it("keeps blanks at the edge of a line that are really in the note", () => {
+		const lead = " mot";
+		expect(isMaskArtifact(lead, mask(lead), { from: 0, to: 1, ruleId: "tab_début_ligne" })).toBe(false);
+		const tail = "mot  ";
+		expect(isMaskArtifact(tail, mask(tail), { from: 3, to: 5, ruleId: "tab_fin_ligne" })).toBe(false);
+	});
+
 	it("keeps an issue of a rule that is not about counting blanks", () => {
 		const text = "- *chaînes* : trajectoires";
 		const from = text.indexOf("* ");

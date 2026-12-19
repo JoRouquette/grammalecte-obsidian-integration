@@ -38,15 +38,30 @@ export interface BulkPlan {
 /** The families Grammalecte reports that have a display name; any other family shows its own code. */
 const CATEGORY_KEYS = ["apos", "nbsp", "unit", "esp", "tab", "typo", "num", "virg", "maj", "ocr", "mapos", "liga", "poncfin"] as const;
 
+/** Families that only get a display name: Grammalecte reports them, but a bulk fix of them is not offered in the settings. */
+const EXTRA_CATEGORY_KEYS = ["gn", "conj", "ppas", "infi", "imp", "sgpl", "neg", "conf", "pleo", "redon", "mc", "date"] as const;
+type CategoryKey = (typeof CATEGORY_KEYS)[number] | (typeof EXTRA_CATEGORY_KEYS)[number];
+const DISPLAYED_CATEGORIES: readonly string[] = [...CATEGORY_KEYS, ...EXTRA_CATEGORY_KEYS];
+
 /** The families the settings tab offers; a family found only in the stored settings is offered too. */
 export const KNOWN_CATEGORIES: readonly string[] = CATEGORY_KEYS;
 
+/** The display name of a family, or undefined when Grammalecte reports one that has none: a bare code means nothing to a reader. */
+export function knownCategoryLabel(category: string): string | undefined {
+	return DISPLAYED_CATEGORIES.includes(category) ? t(`categories.${category as CategoryKey}`) : undefined;
+}
+
 export function categoryLabel(category: string): string {
-	return (CATEGORY_KEYS as readonly string[]).includes(category) ? t(`categories.${category as (typeof CATEGORY_KEYS)[number]}`) : category;
+	return knownCategoryLabel(category) ?? category;
 }
 
 export function byRule(ruleId: string): (issue: Issue) => boolean {
 	return (issue) => issue.ruleId === ruleId;
+}
+
+export function byRules(ruleIds: Iterable<string>): (issue: Issue) => boolean {
+	const wanted = new Set(ruleIds);
+	return (issue) => wanted.has(issue.ruleId);
 }
 
 export function byCategories(categories: Iterable<string>): (issue: Issue) => boolean {

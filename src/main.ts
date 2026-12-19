@@ -1,4 +1,5 @@
 import { MarkdownView, Notice, Plugin, setIcon } from "obsidian";
+import { switchToEditing, type ModeLeaf } from "./editMode";
 import type { EditorView } from "@codemirror/view";
 import { Checker } from "./checker";
 import { checkAndFix, type BulkScope } from "./editor/bulkCommands";
@@ -194,6 +195,14 @@ export default class GrammalectePlugin extends Plugin {
 				console.error("Grammalecte: issues listener failed", error);
 			}
 		}
+	}
+
+	/** Switches the pane that holds `view` from reading view to editing, where a fix can be placed and seen. */
+	async ensureEditing(view: EditorView): Promise<void> {
+		const leaf = this.app.workspace
+			.getLeavesOfType("markdown")
+			.find((candidate) => candidate.view instanceof MarkdownView && editorViewOf(candidate.view) === view);
+		if (leaf?.view instanceof MarkdownView) await switchToEditing(leaf as unknown as ModeLeaf);
 	}
 
 	/** Makes the pane that holds `view` the active one, so the cursor and the commands follow. */

@@ -67,12 +67,26 @@ describe("issues state field", () => {
 		expect(ranges(next)).toEqual([[8, 12]]);
 	});
 
-	it("shrinks a range when text inside it is deleted", () => {
-		const state = stateWith(DOC, [issue(DOC, "mare")]);
+	it("drops an issue when text inside it is edited, and keeps the others in place", () => {
+		const state = stateWith(DOC, [issue(DOC, "mare"), issue(DOC, "luii")]);
 		const next = state.update({ changes: { from: 9, to: 11 } }).state;
 		expect(next.doc.toString()).toBe("Bonjour me de luii.");
-		expect(ranges(next)).toEqual([[8, 10]]);
-		expect(next.sliceDoc(8, 10)).toBe("me");
+		expect(ranges(next)).toEqual([[14, 18]]);
+		expect(next.sliceDoc(14, 18)).toBe("luii");
+	});
+
+	it("drops an issue once its text is corrected, so the next fix never meets it", () => {
+		const state = stateWith(DOC, [issue(DOC, "mare"), issue(DOC, "luii")]);
+		const next = state.update({ changes: { from: 8, to: 12, insert: "mère" } }).state;
+		expect(ranges(next)).toEqual([[16, 20]]);
+		expect(next.sliceDoc(16, 20)).toBe("luii");
+	});
+
+	it("drops the issues that overlap a corrected one", () => {
+		const doc = "l'homme est grand";
+		const state = stateWith(doc, [issue(doc, "l'"), issue(doc, "'"), issue(doc, "homme")]);
+		const next = state.update({ changes: { from: 1, to: 2, insert: "’" } }).state;
+		expect(ranges(next)).toEqual([[2, 7]]);
 	});
 
 	it("drops a range whose whole text is deleted", () => {
