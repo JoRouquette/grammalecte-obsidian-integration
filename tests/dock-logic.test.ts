@@ -96,5 +96,7 @@ describe("bulkGroups", () => {
 		const merged = groups.rules.find((rule) => rule.ruleIds.includes("nbsp_a"));
 		expect([...(merged?.ruleIds ?? [])].sort()).toEqual(["nbsp_a", "nbsp_b"]);
 		expect(groups.rules.filter((rule) => rule.message === "Il manque un espace insécable.")).toHaveLength(1);
+		expect(merged?.count).toBe(5);
+		expect(merged?.example).toBe("  ");
 	});
 });

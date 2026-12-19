@@ -7,7 +7,7 @@ export const MAX_DOCK_RULES = 20;
 
 /** A rule that went wrong several times in the note, and can be fixed in one go. */
 export interface RuleGroup {
-	/** The rule with the most occurrences; the others that say the same thing are in `ruleIds`. */
+	/** The first rule met in the note; the others that say the same thing are in `ruleIds`. */
 	ruleId: string;
 	/** Every rule this row fixes: rules with the same message and family are one row. */
 	ruleIds: string[];

@@ -21,7 +21,9 @@ export function isMaskArtifact(text: string, masked: string, issue: Pick<Issue, 
 	if (!/^\s+$/.test(visible)) return false;
 	const original = text.slice(issue.from, issue.to);
 	if (original === visible) return false;
-	return original.replace(/\S/g, "").length <= 1;
+	// A run of two blanks is the defect of esp_*; a single real blank is already the defect of tab_*, so there the real text must hold none.
+	const realBlanks = original.replace(/\S/g, "").length;
+	return realBlanks <= (issue.ruleId.startsWith("tab_") ? 0 : 1);
 }
 
 /** True for a "capital letter at the start of a paragraph" issue sitting on the first word of a list item. */

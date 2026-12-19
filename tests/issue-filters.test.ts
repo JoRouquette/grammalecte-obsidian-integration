@@ -47,6 +47,13 @@ describe("isMaskArtifact", () => {
 		expect(isMaskArtifact(tail, mask(tail), { from: 3, to: 5, ruleId: "tab_fin_ligne" })).toBe(false);
 	});
 
+	it("keeps a real blank that sits right next to an emphasis marker", () => {
+		const lead = " *mot*";
+		expect(isMaskArtifact(lead, mask(lead), { from: 0, to: 2, ruleId: "tab_début_ligne" })).toBe(false);
+		const tail = "*mot* ";
+		expect(isMaskArtifact(tail, mask(tail), { from: 4, to: 6, ruleId: "tab_fin_ligne" })).toBe(false);
+	});
+
 	it("keeps an issue of a rule that is not about counting blanks", () => {
 		const text = "- *chaînes* : trajectoires";
 		const from = text.indexOf("* ");

@@ -323,7 +323,7 @@ export class ErrorsView extends ItemView {
 		const kind = t(issue.kind === "spelling" ? "panel.kindSpelling" : "panel.kindGrammar");
 		// Named by its own content (aria-labelledby), not by an aria-label: Obsidian would show that label as a long tooltip over the card.
 		const idBase = `grammalecte-panel-item-${index}`;
-		go.setAttr("aria-labelledby", `${idBase}-head ${idBase}-message`);
+		go.setAttr("aria-labelledby", `${idBase}-head ${idBase}-context ${idBase}-message`);
 
 		const head = go.createDiv({ cls: "grammalecte-panel-item-head" });
 		head.id = `${idBase}-head`;
@@ -331,6 +331,7 @@ export class ErrorsView extends ItemView {
 		head.createSpan({ cls: "grammalecte-panel-line", text: t("panel.line", { line: entry.line }) });
 
 		const context = go.createDiv({ cls: "grammalecte-panel-excerpt" });
+		context.id = `${idBase}-context`;
 		context.createSpan({ text: excerpt.before });
 		context.createEl("mark", { cls: `grammalecte-panel-match is-${issue.kind}`, text: showInvisibles(excerpt.match) });
 		context.createSpan({ text: excerpt.after });
@@ -376,6 +377,12 @@ export class ErrorsView extends ItemView {
 		}
 		// In reading view there is no cursor to move: switch the note to editing first.
 		await this.plugin.ensureEditing(view);
+		// The note may have changed while the pane switched: check again before moving the selection.
+		if (view.state.sliceDoc(issue.from, issue.to) !== issue.word) {
+			new Notice(t("menu.staleSuggestion"));
+			this.render(index);
+			return;
+		}
 		this.plugin.activateEditor(view);
 		view.dispatch({
 			selection: { anchor: issue.from, head: issue.to },

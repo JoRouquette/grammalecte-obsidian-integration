@@ -197,12 +197,18 @@ export default class GrammalectePlugin extends Plugin {
 		}
 	}
 
-	/** Switches the pane that holds `view` from reading view to editing, where a fix can be placed and seen. */
+	/** Switches the pane that holds `view` from reading view to editing, where a fix can be placed and seen. Never rejects. */
 	async ensureEditing(view: EditorView): Promise<void> {
 		const leaf = this.app.workspace
 			.getLeavesOfType("markdown")
 			.find((candidate) => candidate.view instanceof MarkdownView && editorViewOf(candidate.view) === view);
-		if (leaf?.view instanceof MarkdownView) await switchToEditing(leaf as unknown as ModeLeaf);
+		if (!(leaf?.view instanceof MarkdownView)) return;
+		try {
+			await switchToEditing(leaf as unknown as ModeLeaf);
+		} catch (error) {
+			// The switch is a convenience: a failure must not cancel the fix the user asked for.
+			console.error("Correcteur Grammalecte: could not switch to editing mode", error);
+		}
 	}
 
 	/** Makes the pane that holds `view` the active one, so the cursor and the commands follow. */
