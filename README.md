@@ -112,8 +112,10 @@ trade.
 - The ribbon icon (✓) checks the current note on demand.
 - The **issues panel** (command *Show the issues panel*) lists every issue of the current note in the right
   sidebar, in document order, with its line and the text around it. Filter by grammar or spelling, click an
-  entry to select the faulty text in the note, or apply the first suggestion of a grammar issue with the button on the entry (for a spelling issue, click
-  the word in the note to get its suggestions).
+  entry to select the faulty text in the note, or apply the first suggestion with the button on the entry. A grammar
+  issue shows its rule type next to the badge. For a spelling issue the first suggestion is fetched as the list is
+  drawn, for the visible entries only: the button appears once it arrives, and stays out when the word has none
+  (click the word in the note to see other proposals).
   The list follows the note you are editing and refreshes after each check.
 - The status bar shows the issue count for the current note, split by kind
   (grammar, spelling), `no issue`, or `error` — hover it for the reason, click it to open the
