@@ -1,5 +1,16 @@
-import { describe, expect, it } from "vitest";
-import { buildEntries, countByKind, excerptOf, filterIssues, invisibleKind, limitEntries, showInvisibles } from "../src/panel/panelLogic";
+import { describe, expect, it, vi } from "vitest";
+import {
+	SuggestionStore,
+	buildEntries,
+	categoryOf,
+	countByKind,
+	excerptOf,
+	filterIssues,
+	invisibleKind,
+	limitEntries,
+	showInvisibles,
+	spellingWords,
+} from "../src/panel/panelLogic";
 import type { Issue } from "../src/types";
 
 function issue(from: number, to: number, kind: Issue["kind"] = "grammar"): Issue {
@@ -109,5 +120,217 @@ describe("invisibleKind", () => {
 describe("showInvisibles", () => {
 	it("marks no-break spaces", () => {
 		expect(showInvisibles("a\u00a0b\u202fc")).toBe("a␣b␣c");
+	});
+});
+
+describe("categoryOf", () => {
+	const base = { from: 0, to: 1, message: "m", suggestions: [], ruleId: "r", word: "w" };
+
+	it("gives the family of a grammar issue", () => {
+		expect(categoryOf({ ...base, kind: "grammar", category: "conj" })).toBe("conj");
+	});
+
+	it("gives nothing without a family, with an empty one, or for a spelling issue", () => {
+		expect(categoryOf({ ...base, kind: "grammar" })).toBeUndefined();
+		expect(categoryOf({ ...base, kind: "grammar", category: "" })).toBeUndefined();
+		expect(categoryOf({ ...base, kind: "spelling", category: "spelling" })).toBeUndefined();
+	});
+});
+
+describe("spellingWords", () => {
+	const spelling = (word: string, suggestions: string[] = []): Issue => ({ ...issue(0, 1, "spelling"), word, suggestions });
+
+	it("lists each spelling word once, normalised, in order", () => {
+		const entries = [spelling("chat"), spelling("chien"), spelling("chat"), { ...issue(0, 1), word: "x" }].map((i) => ({ issue: i }));
+		expect(spellingWords(entries)).toEqual(["chat", "chien"]);
+		expect(spellingWords([{ issue: spelling("e\u0301te\u0301") }])).toEqual(["\u00e9t\u00e9"]);
+	});
+
+	it("skips a token too long to be a word", () => {
+		expect(spellingWords([{ issue: spelling("x".repeat(41)) }])).toEqual([]);
+		expect(spellingWords([{ issue: spelling("x".repeat(40)) }])).toEqual(["x".repeat(40)]);
+	});
+
+	it("skips an issue that already carries suggestions", () => {
+		expect(spellingWords([{ issue: spelling("chat", ["chats"]) }])).toEqual([]);
+	});
+});
+
+describe("SuggestionStore", () => {
+	const flush = async () => {
+		for (let i = 0; i < 10; i++) await Promise.resolve();
+	};
+
+	function deferred() {
+		let resolve!: (value: string[]) => void;
+		let reject!: (reason: unknown) => void;
+		const promise = new Promise<string[]>((res, rej) => {
+			resolve = res;
+			reject = rej;
+		});
+		return { promise, resolve, reject };
+	}
+
+	it("loads a word once, caches the first suggestion and tells the view", async () => {
+		const load = vi.fn((word: string) => Promise.resolve([`${word}s`, "autre"]));
+		const onChange = vi.fn();
+		const store = new SuggestionStore(load, onChange);
+		store.request(["chat", "chat"]);
+		await flush();
+		expect(load).toHaveBeenCalledTimes(1);
+		expect(store.first("chat")).toBe("chats");
+		expect(onChange).toHaveBeenCalled();
+		store.request(["chat"]);
+		await flush();
+		expect(load).toHaveBeenCalledTimes(1);
+	});
+
+	it("runs at most three requests at a time", async () => {
+		const jobs = [deferred(), deferred(), deferred(), deferred(), deferred()];
+		let next = 0;
+		let running = 0;
+		let peak = 0;
+		const load = vi.fn(() => {
+			const job = jobs[next++]!;
+			running++;
+			peak = Math.max(peak, running);
+			return job.promise.finally(() => running--);
+		});
+		const store = new SuggestionStore(load, () => undefined);
+		store.request(["a", "b", "c", "d", "e"]);
+		await flush();
+		expect(load).toHaveBeenCalledTimes(3);
+		jobs[0]!.resolve(["A"]);
+		await flush();
+		expect(load).toHaveBeenCalledTimes(4);
+		jobs[1]!.resolve(["B"]);
+		jobs[2]!.resolve(["C"]);
+		jobs[3]!.resolve(["D"]);
+		jobs[4]!.resolve(["E"]);
+		await flush();
+		expect(peak).toBeLessThanOrEqual(3);
+		expect(store.first("e")).toBe("E");
+	});
+
+	it("drops the words that did not start when a newer request comes", async () => {
+		const jobs = [deferred(), deferred(), deferred()];
+		let next = 0;
+		const load = vi.fn((_word: string) => jobs[next++]!.promise);
+		const store = new SuggestionStore(load, () => undefined, 1);
+		store.request(["a", "b", "c"]);
+		store.request(["c"]);
+		jobs[0]!.resolve(["A"]);
+		await flush();
+		jobs[1]!.resolve(["C"]);
+		await flush();
+		expect(load.mock.calls.map((call) => call[0])).toEqual(["a", "c"]);
+		expect(store.first("a")).toBe("A");
+		expect(store.first("b")).toBeUndefined();
+	});
+
+	it("keeps no button for a failure or an empty list, and does not ask again", async () => {
+		const load = vi.fn((word: string) => (word === "bad" ? Promise.reject(new Error("no")) : Promise.resolve([])));
+		const store = new SuggestionStore(load, () => undefined);
+		store.request(["bad", "none"]);
+		await flush();
+		expect(store.first("bad")).toBeUndefined();
+		expect(store.first("none")).toBeUndefined();
+		store.request(["bad", "none"]);
+		await flush();
+		expect(load).toHaveBeenCalledTimes(2);
+	});
+
+	it("forgets everything on clear", async () => {
+		const load = vi.fn(() => Promise.resolve(["x"]));
+		const store = new SuggestionStore(load, () => undefined);
+		store.request(["a"]);
+		await flush();
+		store.clear();
+		expect(store.first("a")).toBeUndefined();
+		store.request(["a"]);
+		await flush();
+		expect(load).toHaveBeenCalledTimes(2);
+	});
+
+	it("ignores an answer that comes back after clear", async () => {
+		const job = deferred();
+		const onChange = vi.fn();
+		const store = new SuggestionStore(() => job.promise, onChange);
+		store.request(["a"]);
+		store.clear();
+		job.resolve(["A"]);
+		await flush();
+		expect(store.first("a")).toBeUndefined();
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	it("asks again for a word that was in flight when the store was cleared", async () => {
+		const jobs = [deferred(), deferred()];
+		let next = 0;
+		const load = vi.fn((_word: string) => jobs[next++]!.promise);
+		const store = new SuggestionStore(load, () => undefined);
+		store.request(["a"]);
+		store.clear();
+		store.request(["a"]);
+		jobs[0]!.resolve(["old"]);
+		jobs[1]!.resolve(["new"]);
+		await flush();
+		expect(load).toHaveBeenCalledTimes(2);
+		expect(store.first("a")).toBe("new");
+	});
+
+	it("does not load a word twice while it is in flight", async () => {
+		const job = deferred();
+		const load = vi.fn((_word: string) => job.promise);
+		const store = new SuggestionStore(load, () => undefined);
+		store.request(["a"]);
+		store.request(["a"]);
+		store.request(["e\u0301", "\u00e9"]);
+		store.request(["e\u0301", "\u00e9"]);
+		await flush();
+		expect(load).toHaveBeenCalledTimes(2);
+	});
+
+	it("passes over empty suggestions and the word itself", async () => {
+		const store = new SuggestionStore(() => Promise.resolve(["", "chat", "chats"]), () => undefined);
+		store.request(["chat"]);
+		await flush();
+		expect(store.first("chat")).toBe("chats");
+	});
+
+	it("does not evict the words of the current list, so a long list settles", async () => {
+		const load = vi.fn((word: string) => Promise.resolve([`${word}!`]));
+		const store = new SuggestionStore(load, () => undefined, 3, 2);
+		const words = ["a", "b", "c"];
+		store.request(words);
+		await flush();
+		store.request(words);
+		await flush();
+		expect(load).toHaveBeenCalledTimes(3);
+		expect(words.map((word) => store.first(word))).toEqual(["a!", "b!", "c!"]);
+	});
+
+	it("drops what is queued when asked for nothing", async () => {
+		const jobs = [deferred(), deferred()];
+		let next = 0;
+		const load = vi.fn((_word: string) => jobs[next++]!.promise);
+		const store = new SuggestionStore(load, () => undefined, 1);
+		store.request(["a", "b"]);
+		store.request([]);
+		jobs[0]!.resolve(["A"]);
+		await flush();
+		expect(load).toHaveBeenCalledTimes(1);
+	});
+
+	it("bounds the cache", async () => {
+		const store = new SuggestionStore((word) => Promise.resolve([`${word}!`]), () => undefined, 3, 2);
+		store.request(["a"]);
+		await flush();
+		store.request(["b"]);
+		await flush();
+		store.request(["c"]);
+		await flush();
+		expect(store.first("a")).toBeUndefined();
+		expect(store.first("c")).toBe("c!");
 	});
 });

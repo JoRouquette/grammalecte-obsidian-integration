@@ -2,7 +2,7 @@ import { ItemView, Notice, Platform, setIcon, type WorkspaceLeaf } from "obsidia
 import { EditorView } from "@codemirror/view";
 import type GrammalectePlugin from "../main";
 import { applyIssueReplacement } from "../editor/apply";
-import { byCategories, byRules, knownCategoryLabel, type BulkOptions } from "../editor/bulk";
+import { byCategories, byRules, categoryLabel, knownCategoryLabel, type BulkOptions } from "../editor/bulk";
 import { runBulkFix } from "../editor/bulkRun";
 import { allIssues } from "../editor/extension";
 import { debounce } from "../debounce";
@@ -11,12 +11,15 @@ import type { Issue } from "../types";
 import {
 	MAX_VISIBLE_ENTRIES,
 	PANEL_FILTERS,
+	SuggestionStore,
 	buildEntries,
+	categoryOf,
 	countByKind,
 	filterIssues,
 	invisibleKind,
 	limitEntries,
 	showInvisibles,
+	spellingWords,
 	type InvisibleKind,
 	type PanelCounts,
 	type PanelEntry,
@@ -48,6 +51,12 @@ export class ErrorsView extends ItemView {
 	private showAll = false;
 	private stopListening: (() => void) | null = null;
 	private readonly scheduleRender = debounce(() => this.render(), RENDER_DELAY_MS);
+	/** First suggestions of the spelling entries, asked for as the list is drawn. */
+	private closed = false;
+	private readonly suggestions = new SuggestionStore(
+		(word) => this.plugin.checker.suggest(word),
+		() => this.scheduleRender.call(),
+	);
 
 	private toolbar!: HTMLElement;
 	private countEl!: HTMLElement;
@@ -99,9 +108,11 @@ export class ErrorsView extends ItemView {
 	}
 
 	onClose(): Promise<void> {
+		this.closed = true;
 		this.scheduleRender.cancel();
 		this.stopListening?.();
 		this.stopListening = null;
+		this.suggestions.clear();
 		return Promise.resolve();
 	}
 
@@ -156,6 +167,8 @@ export class ErrorsView extends ItemView {
 		// A redraw destroys the focused element: keep the focus on the same row (or the nearest) by itself.
 		let keep = focusIndex;
 		const active = this.body.ownerDocument.activeElement;
+		// A suggestion arriving redraws the list: a focus on a fix button goes back to that button, not to the row.
+		const onFix = focusIndex === undefined && active?.classList.contains("grammalecte-panel-fix") === true;
 		if (keep === undefined && active && this.body.contains(active)) {
 			const row = active.closest(".grammalecte-panel-item");
 			if (row) keep = Array.from(this.body.querySelectorAll(".grammalecte-panel-item")).indexOf(row);
@@ -180,10 +193,13 @@ export class ErrorsView extends ItemView {
 		if (keep === undefined || keep < 0) return;
 		const targets = this.body.querySelectorAll<HTMLElement>(".grammalecte-panel-go");
 		const target = targets[Math.min(keep, targets.length - 1)];
-		(target ?? this.body).focus();
+		const fixButton = onFix ? target?.closest(".grammalecte-panel-item")?.querySelector<HTMLElement>(".grammalecte-panel-fix") : null;
+		(fixButton ?? target ?? this.body).focus();
 	}
 
 	private renderBody(): void {
+		// Nothing to ask for unless the list below says otherwise: drops the words of a list that is gone.
+		this.suggestions.request([]);
 		this.body.empty();
 		this.dock.empty();
 		this.dock.hide();
@@ -234,6 +250,7 @@ export class ErrorsView extends ItemView {
 			return;
 		}
 		const { shown, hidden } = limitEntries(entries, MAX_VISIBLE_ENTRIES, this.showAll);
+		if (!this.closed) this.suggestions.request(spellingWords(shown));
 		const list = this.body.createDiv({ cls: "grammalecte-panel-list" });
 		list.setAttr("role", "list");
 		shown.forEach((entry, index) => this.renderEntry(list, view, entry, index));
@@ -328,6 +345,8 @@ export class ErrorsView extends ItemView {
 		const head = go.createDiv({ cls: "grammalecte-panel-item-head" });
 		head.id = `${idBase}-head`;
 		head.createSpan({ cls: "grammalecte-panel-badge", text: kind });
+		const category = categoryOf(issue);
+		if (category !== undefined) head.createSpan({ cls: "grammalecte-panel-category", text: categoryLabel(category) });
 		head.createSpan({ cls: "grammalecte-panel-line", text: t("panel.line", { line: entry.line }) });
 
 		const context = go.createDiv({ cls: "grammalecte-panel-excerpt" });
@@ -342,7 +361,7 @@ export class ErrorsView extends ItemView {
 		});
 		message.id = `${idBase}-message`;
 
-		const suggestion = issue.suggestions[0];
+		const suggestion = issue.suggestions[0] ?? (issue.kind === "spelling" ? this.suggestions.first(issue.word) : undefined);
 		if (suggestion !== undefined) {
 			const invisible = invisibleKind(suggestion);
 			const label = invisible ? t(INVISIBLE_LABELS[invisible]) : suggestion;
