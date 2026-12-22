@@ -5,6 +5,7 @@ import { clearIssuesEffect, setIssuesEffect } from "./editor/extension";
 import { followsMaskedZone, isListItemCapital, isMaskArtifact } from "./issueFilters";
 import { compilePatterns, maskText } from "./markdown";
 import { truncateText } from "./offsets";
+import { wordKey } from "./dictionary/format";
 import { countBreakdown } from "./status";
 import { createProvider } from "./providers";
 import type GrammalectePlugin from "./main";
@@ -110,7 +111,10 @@ export class Checker {
 			spelling: this.settings.checkSpelling,
 			gcOptions: this.settings.gcOptions,
 		});
-		const ignoredWords = new Set(this.settings.ignoredWords.map((word) => word.normalize("NFC").toLowerCase()));
+		const ignoredWords = new Set(this.settings.ignoredWords.map(wordKey));
+		if (this.settings.sharedDictionary && this.settings.checkSpelling) {
+			for (const key of await this.plugin.dictionary.keys()) ignoredWords.add(key);
+		}
 		const ignoredRules = new Set(this.settings.ignoredRules);
 		// The personal dictionary only concerns spelling; grammar issues are filtered by rule.
 		return issues
@@ -129,7 +133,7 @@ export class Checker {
 			.filter(
 				(issue) =>
 					!ignoredRules.has(issue.ruleId) &&
-					!(issue.kind === "spelling" && ignoredWords.has(issue.word.normalize("NFC").toLowerCase())),
+					!(issue.kind === "spelling" && ignoredWords.has(wordKey(issue.word))),
 			);
 	}
 

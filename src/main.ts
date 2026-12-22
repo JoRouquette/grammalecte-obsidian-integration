@@ -7,6 +7,7 @@ import { closeIssueCard } from "./editor/card";
 import { createCheckerExtension } from "./editor/extension";
 import { ErrorsView, VIEW_TYPE_ERRORS } from "./panel/view";
 import { debounce } from "./debounce";
+import { SharedDictionary } from "./dictionary/shared";
 import { resolveLocale, setLocale, t } from "./i18n";
 import {
 	UNDERLINE_STYLES,
@@ -24,6 +25,7 @@ const REFRESH_DELAY_MS = 400;
 export default class GrammalectePlugin extends Plugin {
 	settings: GrammalecteSettings = createDefaultSettings();
 	checker!: Checker;
+	readonly dictionary: SharedDictionary = new SharedDictionary(this);
 	private readonly refreshEditors = debounce(() => this.refreshOpenEditors(), REFRESH_DELAY_MS);
 	private statusBar: HTMLElement | null = null;
 	private readonly issueListeners = new Set<(view: EditorView | null) => void>();
@@ -293,9 +295,20 @@ export default class GrammalectePlugin extends Plugin {
 	}
 
 	async addIgnoredWord(word: string): Promise<void> {
+		// When the shared note cannot be written, the word is kept in the plugin's own list.
+		if (this.settings.sharedDictionary && (await this.dictionary.tryAdd(word))) {
+			this.refreshEditors.call();
+			return;
+		}
 		if (this.settings.ignoredWords.includes(word)) return;
 		this.settings.ignoredWords.push(word);
 		await this.saveSettings(false);
+	}
+
+	/** Sends to the shared dictionary, while sharing is on, the words added in the settings. */
+	async shareWords(words: readonly string[]): Promise<void> {
+		if (!this.settings.sharedDictionary) return;
+		for (const word of words) await this.dictionary.tryAdd(word);
 	}
 
 	async addIgnoredRule(ruleId: string): Promise<void> {

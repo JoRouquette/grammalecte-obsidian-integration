@@ -172,6 +172,10 @@ export const en = {
 		installed: "Engine installed.",
 		installedNotice: "engine installed.",
 	},
+	dictionary: {
+		writeFailed: "The shared dictionary could not be written. The word is kept in the plugin's own list.",
+		notAWord: "Not a word for the dictionary: {value}",
+	},
 	settings: {
 		language: {
 			name: "Interface language",
@@ -281,6 +285,14 @@ export const en = {
 			wavy: "Wavy",
 			dotted: "Dotted",
 			solid: "Solid",
+		},
+		shared: {
+			heading: "Shared dictionary",
+			enable: "Share the dictionary with Obsidian",
+			enableDesc: "Accept the words of Obsidian's own dictionary and of a note of this vault. Words you add go to both. The note syncs with the vault.",
+			unavailable: "Obsidian's dictionary cannot be reached on this device: only the note and the plugin's list are used.",
+			path: "Dictionary note",
+			pathDesc: "Path of the note in the vault, one word per line.",
 		},
 		exceptions: {
 			heading: "Exceptions",
@@ -480,6 +492,10 @@ export const fr: Translations = {
 		installed: "Moteur installé.",
 		installedNotice: "moteur installé.",
 	},
+	dictionary: {
+		writeFailed: "Impossible d’écrire dans le dictionnaire partagé. Le mot est gardé dans la liste du plugin.",
+		notAWord: "Ce n’est pas un mot pour le dictionnaire" + NB + ": {value}",
+	},
 	settings: {
 		language: {
 			name: "Langue de l’interface",
@@ -592,6 +608,14 @@ export const fr: Translations = {
 			wavy: "Ondulé",
 			dotted: "Pointillé",
 			solid: "Continu",
+		},
+		shared: {
+			heading: "Dictionnaire partagé",
+			enable: "Partager le dictionnaire avec Obsidian",
+			enableDesc: "Accepte les mots du dictionnaire d’Obsidian et ceux d’une note de ce coffre. Un mot ajouté va dans les deux. La note est synchronisée avec le coffre.",
+			unavailable: "Le dictionnaire d’Obsidian est inaccessible sur cet appareil : seules la note et la liste du plugin sont utilisées.",
+			path: "Note du dictionnaire",
+			pathDesc: "Chemin de la note dans le coffre, un mot par ligne.",
 		},
 		exceptions: {
 			heading: "Exceptions",
