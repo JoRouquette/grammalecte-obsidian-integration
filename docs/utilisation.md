@@ -169,6 +169,7 @@ Rien n'est figé dans le code, les réglages de la section *Bulk fixes* déciden
 | **No capital letter at the start of a list item** | Ne pas demander de majuscule au premier mot d'un élément de liste. Activé par défaut |
 | **Maximum note length** | Nombre de caractères vérifiés en une passe (60 000 par défaut) ; au-delà, la note est vérifiée jusqu'à cette limite et la barre d'état affiche `partial` |
 | **Personal dictionary** | Mots jamais signalés comme mal orthographiés : une liste avec un bouton pour retirer chaque mot, et un champ pour en ajouter (plusieurs d'un coup en collant, un par ligne ou séparés par des virgules) |
+| **Share the dictionary with Obsidian** | Partage le dictionnaire avec celui d'Obsidian et une note du coffre (voir [Dictionnaire partagé](#dictionnaire-partagé)). Désactivé par défaut |
 | **Ignored rules** | Identifiants de règles Grammalecte jamais signalées, modifiés de la même façon |
 | **Ignored patterns** | Expressions régulières (syntaxe JavaScript), une par ligne : le texte qui correspond n'est jamais vérifié |
 | **Correction display** | Ce qui s'ouvre au clic sur une faute : la carte de correction (par défaut) ou le menu natif d'Obsidian |
@@ -181,6 +182,21 @@ Les identifiants de règles ressemblent à `g3__conf_marre_mare__b2_a1_1`. L'ent
 
 L'interface du plugin existe en anglais et en français. Cette page cite les intitulés en
 anglais, qui sont ceux de l'interface quand le réglage *Interface language* est sur l'anglais.
+
+### Dictionnaire partagé
+
+Le réglage **Share the dictionary with Obsidian** est désactivé par défaut. Activé, l'orthographe accepte trois sources : les mots d'une note du coffre, ceux du dictionnaire personnel d'Obsidian et la liste **Personal dictionary** du plugin. Les trois sont comparées sans tenir compte de la casse. La grammaire n'est pas concernée.
+
+**La note** (`Dictionnaire Grammalecte.md` à la racine par défaut, chemin modifiable) fait référence. Elle contient un mot par ligne, avec ou sans puce ; ce qui suit une barre `|` ne fait pas partie du mot ; le frontmatter, les titres et les commentaires sont ignorés. Elle suit la synchronisation du coffre. Changer le chemin ne déplace pas l'ancienne note.
+
+- **Ajouter** un mot (menu de correction ou réglages) l'écrit dans la note, puis dans le dictionnaire d'Obsidian. Si la note ne peut pas être écrite, un message le signale ; un mot ajouté depuis le menu de correction est alors gardé dans la liste du plugin.
+- À chaque vérification, les mots ajoutés par le menu d'Obsidian sont acceptés (ils ne sont pas copiés dans la note), et les mots de la note absents d'Obsidian y sont ajoutés.
+- **Retirer** un mot dans les réglages du plugin le retire de la note, d'Obsidian et de la liste du plugin. Un mot effacé à la main dans la note, ou retiré dans les paramètres d'Obsidian, peut revenir depuis l'autre source.
+- **Copy the plugin's words into the note** recopie la liste du plugin dans la note. La liste est conservée : réglage désactivé, le plugin se comporte comme avant avec elle seule.
+
+**Ce qui sort de votre machine.** Aucun mot du dictionnaire n'est envoyé au serveur Grammalecte en plus du texte de la note vérifiée : le filtrage se fait dans le plugin. Le dictionnaire d'Obsidian, lui, est commun à tous vos coffres ; sous Windows et macOS, il s'agit du dictionnaire du système : les mots de la note y sont donc visibles hors de ce coffre.
+
+**Sur mobile**, le dictionnaire d'Obsidian est inaccessible : seules la note et la liste du plugin servent. Les mots ajoutés par le menu d'Obsidian sur un ordinateur n'y sont donc pas reconnus, et un mot retiré sur mobile reste dans le dictionnaire d'Obsidian de l'ordinateur. Sur ordinateur, l'accès passe par une interface d'Electron qu'Obsidian ne garantit pas : si elle disparaît, les réglages le signalent et le plugin continue avec la note.
 
 ### Forme et couleurs des soulignements
 
