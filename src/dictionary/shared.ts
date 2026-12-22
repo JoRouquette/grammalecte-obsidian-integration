@@ -1,7 +1,7 @@
 import { Notice, TFile, normalizePath, type App } from "obsidian";
 import { t } from "../i18n";
 import { DEFAULT_SETTINGS, type GrammalecteSettings } from "../settings";
-import { appendWords, dictionaryWords, removeWords, wordKey } from "./format";
+import { appendWords, dictionaryWords, isEntry, lineWord, removeWords, wordKey } from "./format";
 import { obsidianSpeller, type SpellerSession } from "./speller";
 
 export interface DictionaryHost {
@@ -35,9 +35,13 @@ export class SharedDictionary {
 		return dictionaryPath(this.host.settings.sharedDictionaryPath);
 	}
 
+	/** The note; a path written with another case still names it, as the file systems of desktops do. */
 	private noteFile(): TFile | null {
-		const file = this.host.app.vault.getAbstractFileByPath(this.path);
-		return file instanceof TFile ? file : null;
+		const { vault } = this.host.app;
+		const file = vault.getAbstractFileByPath(this.path);
+		if (file instanceof TFile) return file;
+		const path = this.path.toLowerCase();
+		return vault.getMarkdownFiles().find((candidate) => candidate.path.toLowerCase() === path) ?? null;
 	}
 
 	/** The words of the note, in its order. A note that does not exist holds none. */
@@ -46,13 +50,15 @@ export class SharedDictionary {
 		return file ? dictionaryWords(await this.host.app.vault.cachedRead(file)) : [];
 	}
 
-	/** The words of the note, each one once. */
-	async listWords(): Promise<string[]> {
-		const words = new Map<string, string>();
-		for (const word of await this.noteWords()) {
-			if (!words.has(wordKey(word))) words.set(wordKey(word), word);
-		}
-		return [...words.values()];
+	/** The words of the note, each one once, as they are after the writes under way. */
+	listWords(): Promise<string[]> {
+		return this.enqueue(async () => {
+			const words = new Map<string, string>();
+			for (const word of await this.noteWords()) {
+				if (!words.has(wordKey(word))) words.set(wordKey(word), word);
+			}
+			return [...words.values()];
+		});
 	}
 
 	/** Keys of every word to accept: none while sharing is off, and then nothing is read. */
@@ -88,7 +94,13 @@ export class SharedDictionary {
 	}
 
 	/** Writes the word in the note, then in Obsidian. False, with a notice, when the note cannot be written. */
-	tryAdd(word: string): Promise<boolean> {
+	tryAdd(typed: string): Promise<boolean> {
+		// What was typed or pasted may look like a line of the note: "- word".
+		const word = lineWord(typed).normalize("NFC");
+		if (!isEntry(word)) {
+			new Notice(`Grammalecte: ${t("dictionary.notAWord", { value: typed })}`, 8000);
+			return Promise.resolve(false);
+		}
 		return this.enqueue(async () => {
 			try {
 				await this.write((content) => appendWords(content, [word]));
@@ -117,18 +129,28 @@ export class SharedDictionary {
 				this.reportWriteFailure(error);
 				return false;
 			}
-			try {
-				const session = this.speller();
-				if (session) {
-					for (const known of await session.listWordsInSpellCheckerDictionary()) {
-						if (wordKey(known) === wordKey(word)) session.removeWordFromSpellCheckerDictionary(known);
-					}
-				}
-			} catch (error) {
-				console.error("Grammalecte: cannot use Obsidian's dictionary", error);
+			if (!(await this.forget(word))) {
+				console.warn("Grammalecte: Obsidian's dictionary still holds a removed word");
+				new Notice(`Grammalecte: ${t("dictionary.keptByObsidian")}`, 8000);
 			}
 			return true;
 		});
+	}
+
+	/** Removes the word from Obsidian's dictionary, when it can be reached. False when it stays there. */
+	private async forget(word: string): Promise<boolean> {
+		try {
+			const session = this.speller();
+			if (!session) return true;
+			let gone = true;
+			for (const known of await session.listWordsInSpellCheckerDictionary()) {
+				if (wordKey(known) === wordKey(word)) gone = session.removeWordFromSpellCheckerDictionary(known) && gone;
+			}
+			return gone;
+		} catch (error) {
+			console.error("Grammalecte: cannot use Obsidian's dictionary", error);
+			return false;
+		}
 	}
 
 	/**

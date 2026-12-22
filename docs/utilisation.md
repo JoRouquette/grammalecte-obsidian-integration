@@ -187,7 +187,7 @@ anglais, qui sont ceux de l'interface quand le réglage *Interface language* est
 
 Le réglage **Share the dictionary with Obsidian** est désactivé par défaut. Activé, l'orthographe accepte trois sources : les mots d'une note du coffre, ceux du dictionnaire personnel d'Obsidian et la liste **Personal dictionary** du plugin. Les trois sont comparées sans tenir compte de la casse. La grammaire n'est pas concernée.
 
-**La note** (`Dictionnaire Grammalecte.md` à la racine par défaut, chemin modifiable) fait référence. Elle contient un mot par ligne, avec ou sans puce ; ce qui suit une barre `|` ne fait pas partie du mot ; le frontmatter, les titres et les commentaires sont ignorés. Elle suit la synchronisation du coffre. Changer le chemin ne déplace pas l'ancienne note.
+**La note** (`Dictionnaire Grammalecte.md` à la racine par défaut, chemin modifiable) fait référence. Elle contient un mot par ligne, avec ou sans puce ; ce qui suit une barre `|` ne fait pas partie du mot ; le frontmatter, les titres, les commentaires, les blocs de code et les filets sont ignorés. Sur un appareil où la note n'est pas encore synchronisée, attendez-la avant d'ajouter un mot : une seconde note serait créée. Elle suit la synchronisation du coffre. Changer le chemin ne déplace pas l'ancienne note.
 
 - **Ajouter** un mot (menu de correction ou réglages) l'écrit dans la note, puis dans le dictionnaire d'Obsidian. Si la note ne peut pas être écrite, un message le signale ; un mot ajouté depuis le menu de correction est alors gardé dans la liste du plugin.
 - À chaque vérification, les mots ajoutés par le menu d'Obsidian sont acceptés (ils ne sont pas copiés dans la note), et les mots de la note absents d'Obsidian y sont ajoutés.

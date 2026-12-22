@@ -10,9 +10,17 @@ export function wordKey(word: string): string {
 
 /** The word of a line, or an empty string when the line is not an entry. */
 export function lineWord(line: string): string {
-	const text = line.trim();
-	if (text.startsWith("#") || text.startsWith("%%") || text.startsWith("<!--")) return "";
-	return (text.replace(/^[-*+](\s+|$)/, "").split("|")[0] ?? "").trim();
+	const text = line.replace(/%%.*?%%|<!--.*?-->/g, "").trim();
+	if (text.startsWith("#") || text.startsWith("%%") || text.startsWith("<!--") || /^([-*_])(\s*\1){2,}$/.test(text)) {
+		return "";
+	}
+	const item = text.replace(/^(?:[-*+]|\d+[.)])(\s+|$)/, "").replace(/^\[.\](\s+|$)/, "");
+	return (item.split("|")[0] ?? "").trim();
+}
+
+/** Whether the note can hold this word as it is written. */
+export function isEntry(word: string): boolean {
+	return word !== "" && lineWord(word) === word;
 }
 
 /** Index of the first line after the frontmatter block, if the note opens with one. */
@@ -22,21 +30,47 @@ export function bodyStart(lines: readonly string[]): number {
 	return end < 0 ? 0 : end + 1;
 }
 
+/** The blocks whose lines are not entries. A mark that is never closed opens none. */
+const BLOCKS: readonly (readonly [string, string])[] = [
+	["%%", "%%"],
+	["<!--", "-->"],
+	["```", "```"],
+	["~~~", "~~~"],
+];
+
+/** The word of each line, empty for those of the frontmatter and of blocks. */
+function lineWords(lines: readonly string[]): string[] {
+	const words = lines.map(() => "");
+	for (let index = bodyStart(lines); index < lines.length; index++) {
+		const text = (lines[index] ?? "").trim();
+		const block = BLOCKS.find(([open, close]) => text.startsWith(open) && !text.slice(open.length).includes(close));
+		if (block) {
+			const end = lines.findIndex((line, at) => at > index && line.includes(block[1]));
+			if (end > index) {
+				index = end;
+				continue;
+			}
+		}
+		words[index] = lineWord(text);
+	}
+	return words;
+}
+
 export function dictionaryWords(content: string): string[] {
-	const lines = content.split(/\r?\n/);
-	return lines.slice(bodyStart(lines)).map(lineWord).filter(Boolean);
+	return lineWords(content.split(/\r?\n/)).filter(Boolean);
 }
 
 /** The note with the words it lacked added at its end; the existing lines are left as they are. */
 export function appendWords(content: string, words: readonly string[]): string {
 	const known = new Set(dictionaryWords(content).map(wordKey));
+	const eol = content.includes("\r\n") ? "\r\n" : "\n";
 	let next = content;
 	for (const word of words) {
 		const entry = word.trim().normalize("NFC");
-		if (lineWord(entry) !== entry || entry === "" || known.has(wordKey(entry))) continue;
+		if (!isEntry(entry) || known.has(wordKey(entry))) continue;
 		known.add(wordKey(entry));
-		if (next !== "" && !next.endsWith("\n")) next += "\n";
-		next += `- ${entry}\n`;
+		if (next !== "" && !next.endsWith("\n")) next += eol;
+		next += `- ${entry}${eol}`;
 	}
 	return next;
 }
@@ -45,7 +79,7 @@ export function appendWords(content: string, words: readonly string[]): string {
 export function removeWords(content: string, word: string): string {
 	// Each line keeps its ending. No lookbehind: iOS before 16.4 cannot read one.
 	const lines = content.match(/[^\n]*\n|[^\n]+$/g) ?? [];
-	const start = bodyStart(lines);
+	const words = lineWords(lines);
 	const key = wordKey(word.trim());
-	return lines.filter((line, index) => index < start || lineWord(line) === "" || wordKey(lineWord(line)) !== key).join("");
+	return lines.filter((_line, index) => words[index] === "" || wordKey(words[index] ?? "") !== key).join("");
 }

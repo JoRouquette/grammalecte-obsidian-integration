@@ -174,6 +174,8 @@ export const en = {
 	},
 	dictionary: {
 		writeFailed: "The dictionary note could not be written.",
+		notAWord: "Not a word for the dictionary: {value}",
+		keptByObsidian: "The word left the note, but Obsidian's own dictionary still holds it.",
 	},
 	settings: {
 		language: {
@@ -499,6 +501,8 @@ export const fr: Translations = {
 	},
 	dictionary: {
 		writeFailed: "Impossible d’écrire dans la note du dictionnaire.",
+		notAWord: "Ce n’est pas un mot pour le dictionnaire" + NB + ": {value}",
+		keptByObsidian: "Le mot est retiré de la note, mais le dictionnaire d’Obsidian le contient toujours.",
 	},
 	settings: {
 		language: {
