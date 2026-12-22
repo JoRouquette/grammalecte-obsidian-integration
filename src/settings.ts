@@ -40,6 +40,8 @@ export interface GrammalecteSettings {
 	checkSpelling: boolean;
 	/** Blank out code, math, links and frontmatter before checking. */
 	ignoreMarkdownSyntax: boolean;
+	/** Skip Templater tags (`<% ... %>` and its variants, on one line or several). */
+	ignoreTemplater: boolean;
 	/** Skip transcriptions such as /likɔtʃe/ (text between slashes or brackets that holds IPA symbols). */
 	ignorePhonetics: boolean;
 	/** Let the name of a wikilink be read as part of its sentence; the name itself is never checked. */
@@ -82,6 +84,7 @@ export const DEFAULT_SETTINGS: GrammalecteSettings = {
 	checkGrammar: true,
 	checkSpelling: true,
 	ignoreMarkdownSyntax: true,
+	ignoreTemplater: true,
 	ignorePhonetics: true,
 	readLinkNames: true,
 	ignoreListItemCapital: true,

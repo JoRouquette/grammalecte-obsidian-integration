@@ -213,6 +213,92 @@ describe("maskMarkdown block edges", () => {
 	});
 });
 
+describe("maskText with Templater tags", () => {
+	const on = { markdown: false, phonetics: false, templater: true, patterns: [] as RegExp[] };
+
+	it("blanks a tag on one line and keeps every offset", () => {
+		const source = "Date : <% tp.date.now() %> fin.";
+		const masked = maskText(source, on);
+		expect(masked).toHaveLength(source.length);
+		expect(masked).toBe("Date : " + " ".repeat("<% tp.date.now() %>".length) + " fin.");
+	});
+
+	it.each(["<%* tR += 1 %>", "<%- x -%>", "<%_ x _%>", "<%+ x +%>"])("blanks the variant %s", (tag) => {
+		const source = `avant ${tag} après`;
+		expect(maskText(source, on)).toBe(`avant ${" ".repeat(tag.length)} après`);
+	});
+
+	it("blanks a tag on several lines and keeps the line breaks", () => {
+		const source = "Début\n<%*\n  const a = 1;\n  tR += a;\n%>\nFin";
+		const masked = maskText(source, on);
+		expect(masked).toHaveLength(source.length);
+		expect(masked.split("\n")).toHaveLength(source.split("\n").length);
+		expect(masked).not.toContain("const");
+		expect(masked.startsWith("Début\n")).toBe(true);
+		expect(masked.endsWith("\nFin")).toBe(true);
+	});
+
+	it("blanks a tag whose code holds the character > , with Markdown masking on too", () => {
+		const source = "Texte <% tp.x > 1 ? \"a\" : \"b\" %> fin";
+		const masked = maskText(source, { ...on, markdown: true });
+		expect(masked).toBe("Texte " + " ".repeat(source.length - "Texte ".length - " fin".length) + " fin");
+	});
+
+	it("blanks every tag of a note, not only the first", () => {
+		const masked = maskText("<% a %> et <% b %>", on);
+		expect(masked.trim()).toBe("et");
+	});
+
+	it("leaves an unclosed <% alone", () => {
+		const source = "Un <% jamais fermé et du texte après.";
+		expect(maskText(source, on)).toBe(source);
+	});
+
+	it("keeps the carriage returns of a tag written with CRLF line ends", () => {
+		const source = "Avant\r\n<%*\r\n  tR += 1;\r\n%>\r\nAprès";
+		const masked = maskText(source, on);
+		expect(masked).toHaveLength(source.length);
+		expect(masked.split("\r\n")).toHaveLength(source.split("\r\n").length);
+		expect(masked).not.toContain("tR");
+	});
+
+	it("blanks a tag at the very start of the text", () => {
+		const masked = maskText("<% tp.file.title %> est une note.", on);
+		expect(masked).toBe(" ".repeat("<% tp.file.title %>".length) + " est une note.");
+	});
+
+	it("leaves an unclosed <% alone with Markdown masking on", () => {
+		const source = "Un <% jamais fermé et du texte après.";
+		expect(maskText(source, { ...on, markdown: true })).toBe(source);
+	});
+
+	it("ignores a closing %> with no opening tag", () => {
+		const source = "Un %> orphelin dans le texte.";
+		expect(maskText(source, on)).toBe(source);
+	});
+
+	it("pairs a <% with the next %> even when the text between is prose", () => {
+		const source = "Ouvrir avec <% puis du texte puis fermer avec %> fin.";
+		const masked = maskText(source, on);
+		expect(masked).toHaveLength(source.length);
+		expect(masked).not.toContain("puis");
+	});
+
+	it("stays fast on a long text full of unclosed <% tags", () => {
+		const source = "<% mot ".repeat(20000);
+		const start = Date.now();
+		const masked = maskText(source, on);
+		expect(Date.now() - start).toBeLessThan(1000);
+		expect(masked).toBe(source);
+	});
+
+	it("leaves the tags when the option is off or missing", () => {
+		const source = "Date : <% tp.date.now() %>";
+		expect(maskText(source, { ...on, templater: false })).toBe(source);
+		expect(maskText(source, { markdown: false, phonetics: false, patterns: [] })).toBe(source);
+	});
+});
+
 describe("maskText", () => {
 	const none = { markdown: false, phonetics: true, patterns: [] as RegExp[] };
 

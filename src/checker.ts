@@ -86,6 +86,7 @@ export class Checker {
 		const provider = this.getProvider();
 		const source = maskText(text, {
 			markdown: this.settings.ignoreMarkdownSyntax,
+			templater: this.settings.ignoreTemplater,
 			phonetics: this.settings.ignorePhonetics,
 			patterns: compilePatterns(this.settings.ignoredPatterns),
 			linkNames: this.settings.readLinkNames,

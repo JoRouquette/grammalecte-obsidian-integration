@@ -104,6 +104,8 @@ Avec **Ignore Markdown syntax** (activé par défaut), le plugin ne vérifie pas
 - le type des callouts (`> [!note]`), l'étiquette des notes de bas de page et les définitions de liens de référence (le titre et le texte restent vérifiés) ;
 - les marqueurs de titres, de listes et de citations.
 
+Avec **Ignore Templater tags** (activé par défaut), le plugin ne vérifie pas les balises Templater : tout ce qui se trouve de `<%` à `%>`, y compris sur plusieurs lignes et avec les variantes `<%*`, `<%-`, `<%_`, `-%>` et `_%>`. Un `<%` sans `%>` de fermeture reste vérifié. Les balises sont repérées dans le texte brut : un `<%` cité en code en ligne, suivi plus loin d'un `%>`, masque aussi le texte entre les deux.
+
 Avec **Ignore phonetic transcriptions** (activé par défaut), le plugin ne vérifie pas non plus une transcription : un texte entre barres obliques (`/likɔtʃe/`) ou entre crochets (`[ʃa]`) qui contient au moins un symbole de l'alphabet phonétique international. Un `et/ou` ou un `[mot]` ordinaire reste vérifié, de même qu'une transcription écrite uniquement avec des lettres ordinaires (`/ki/`). Pour ce que cette règle ne couvre pas, la liste **Ignored patterns** accepte des expressions régulières.
 
 Avec **Read link names in their sentence** (activé par défaut), un wikilink sans alias est lu comme son nom : dans `la [[Monairie]] sont`, Grammalecte voit « la Monairie sont » et ne propose plus de corriger « la » en « là », et `l'[[Arali]]` reste une apostrophe. Le nom lui-même n'est jamais signalé ni corrigé, la cible du lien n'est pas modifiée. Désactivé, un wikilink sans alias est ignoré en entier.
@@ -152,6 +154,7 @@ Rien n'est figé dans le code, les réglages de la section *Bulk fixes* déciden
 | **Grammar mistakes** | Signaler les fautes de grammaire |
 | **Spelling mistakes** | Signaler les mots inconnus |
 | **Ignore Markdown syntax** | Neutraliser code, maths, cibles de liens et frontmatter avant la vérification |
+| **Ignore Templater tags** | Ne pas vérifier les balises Templater, de `<%` à `%>`, y compris sur plusieurs lignes. Activé par défaut ; un `<%` sans `%>` de fermeture reste vérifié |
 | **Ignore phonetic transcriptions** | Ne pas vérifier le texte entre barres obliques ou entre crochets qui contient des symboles de l'alphabet phonétique international, comme `/likɔtʃe/`. Activé par défaut ; un texte sans aucun de ces symboles reste vérifié |
 | **Read link names in their sentence** | Lire un wikilink sans alias comme son nom, pour que la phrase reste correcte aux yeux de Grammalecte. Activé par défaut |
 | **No capital letter at the start of a list item** | Ne pas demander de majuscule au premier mot d'un élément de liste. Activé par défaut |
