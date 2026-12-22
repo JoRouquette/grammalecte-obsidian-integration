@@ -214,17 +214,46 @@ export function blankMatches(masked: string, original: string, pattern: RegExp):
 	return parts.join("");
 }
 
+/**
+ * Blanks in `masked` every Templater tag found in `original`: from `<%` to the next `%>`, on one
+ * line or on several. The variants `<%*`, `<%-`, `<%_`, `-%>` and `_%>` all start with `<%` and end
+ * with `%>`. A `<%` with no closing `%>` is left alone, so a stray `<%` cannot blank the rest of
+ * the note. The scan is linear: once no `%>` is left, no later `<%` can be closed either.
+ * Offsets do not move.
+ */
+export function blankTemplater(masked: string, original: string): string {
+	const parts: string[] = [];
+	let cursor = 0;
+	let from = 0;
+	for (;;) {
+		const start = original.indexOf("<%", from);
+		if (start === -1) break;
+		const close = original.indexOf("%>", start + 2);
+		if (close === -1) break;
+		const end = close + 2;
+		parts.push(masked.slice(cursor, start), blank(original.slice(start, end)));
+		cursor = end;
+		from = end;
+	}
+	if (cursor === 0) return masked;
+	parts.push(masked.slice(cursor));
+	return parts.join("");
+}
+
 export interface MaskOptions {
 	markdown: boolean;
 	phonetics: boolean;
+	/** Skip Templater tags. Independent of `markdown`, like `phonetics`. */
+	templater?: boolean;
 	patterns: readonly RegExp[];
 	/** Let Grammalecte read the name of a wikilink in its sentence (see `MarkdownMaskOptions`). */
 	linkNames?: boolean;
 }
 
-/** The text Grammalecte is given: Markdown syntax, transcriptions and user patterns replaced by spaces. */
+/** The text Grammalecte is given: Markdown syntax, Templater tags, transcriptions and user patterns replaced by spaces. */
 export function maskText(text: string, options: MaskOptions): string {
 	let masked = options.markdown ? maskMarkdown(text, { linkNames: options.linkNames === true }) : text;
+	if (options.templater) masked = blankTemplater(masked, text);
 	if (options.phonetics) masked = blankMatches(masked, text, PHONETIC_PATTERN);
 	for (const pattern of options.patterns) masked = blankMatches(masked, text, pattern);
 	return masked;

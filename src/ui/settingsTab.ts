@@ -32,6 +32,7 @@ type ToggleKey =
 	| "checkGrammar"
 	| "checkSpelling"
 	| "ignoreMarkdownSyntax"
+	| "ignoreTemplater"
 	| "ignorePhonetics"
 	| "readLinkNames"
 	| "ignoreListItemCapital"
@@ -261,6 +262,11 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						t("settings.checking.ignoreMarkdown"),
 						t("settings.checking.ignoreMarkdownDesc"),
 						"ignoreMarkdownSyntax",
+					),
+					this.toggleRow(
+						t("settings.checking.ignoreTemplater"),
+						t("settings.checking.ignoreTemplaterDesc"),
+						"ignoreTemplater",
 					),
 					this.toggleRow(
 						t("settings.checking.ignorePhonetics"),

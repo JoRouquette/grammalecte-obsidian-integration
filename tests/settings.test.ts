@@ -14,6 +14,14 @@ describe("createDefaultSettings", () => {
 	});
 });
 
+describe("Templater setting", () => {
+	it("is on by default and falls back to on for a value of the wrong type", () => {
+		expect(DEFAULT_SETTINGS.ignoreTemplater).toBe(true);
+		expect(sanitizeSettings({ ignoreTemplater: "non" }).ignoreTemplater).toBe(true);
+		expect(sanitizeSettings({ ignoreTemplater: false }).ignoreTemplater).toBe(false);
+	});
+});
+
 describe("appearance settings", () => {
 	it("defaults to different shapes for the two kinds, and the split status bar", () => {
 		expect(DEFAULT_SETTINGS.statusBarMode).toBe("breakdown");
@@ -58,6 +66,7 @@ describe("sanitizeSettings", () => {
 			checkGrammar: false,
 			checkSpelling: false,
 			ignoreMarkdownSyntax: false,
+			ignoreTemplater: false,
 			ignorePhonetics: false,
 			readLinkNames: false,
 			ignoreListItemCapital: false,

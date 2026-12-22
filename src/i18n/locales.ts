@@ -225,6 +225,9 @@ export const en = {
 			spelling: "Spelling mistakes",
 			ignoreMarkdown: "Ignore Markdown syntax",
 			ignoreMarkdownDesc: "Blank out code, math, link targets and frontmatter before checking.",
+			ignoreTemplater: "Ignore Templater tags",
+			ignoreTemplaterDesc:
+				"Skip Templater tags, from <% to %>, including the ones that span several lines. A <% with no closing %> is still checked.",
 			ignorePhonetics: "Ignore phonetic transcriptions",
 			ignorePhoneticsDesc:
 				"Skip text between slashes or square brackets that holds phonetic alphabet (IPA) symbols, such as /likɔtʃe/ or [ʃa]. Text without any such symbol is still checked.",
@@ -524,6 +527,9 @@ export const fr: Translations = {
 			spelling: "Fautes d’orthographe",
 			ignoreMarkdown: "Ignorer la syntaxe Markdown",
 			ignoreMarkdownDesc: "Masque le code, les formules, les cibles de liens et les propriétés avant la vérification.",
+			ignoreTemplater: "Ignorer les balises Templater",
+			ignoreTemplaterDesc:
+				"Ne vérifie pas les balises Templater, de <% à %>, y compris celles qui s’étendent sur plusieurs lignes. Un <% sans %> de fermeture reste vérifié.",
 			ignorePhonetics: "Ignorer les transcriptions phonétiques",
 			ignorePhoneticsDesc:
 				"Ne vérifie pas le texte entre barres obliques ou entre crochets qui contient des symboles de l’alphabet phonétique international, comme /likɔtʃe/ ou [ʃa]. Un texte sans aucun de ces symboles reste vérifié.",

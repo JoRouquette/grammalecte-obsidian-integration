@@ -455,6 +455,35 @@ describe("Checker phonetic and pattern masking", () => {
 	});
 });
 
+describe("Checker Templater masking", () => {
+	const text = "Avant <%* const a = 1 > 0; %> ici faute.";
+	const tag = text.indexOf("<%*");
+	const word = text.indexOf("faute");
+
+	function provide() {
+		createProvider.mockReturnValue({
+			check: () =>
+				Promise.resolve([
+					issue({ from: tag + 4, to: tag + 9, ruleId: "in-tag" }),
+					issue({ from: word, to: word + 5, ruleId: "outside" }),
+				]),
+			unload: vi.fn(),
+		});
+	}
+
+	it("drops an issue inside a Templater tag when the setting is on", async () => {
+		provide();
+		const checker = new Checker(fakePlugin({ ignoreTemplater: true }) as never);
+		expect((await checker.check(text)).map((i) => i.ruleId)).toEqual(["outside"]);
+	});
+
+	it("keeps it when the setting is off", async () => {
+		provide();
+		const checker = new Checker(fakePlugin({ ignoreTemplater: false }) as never);
+		expect((await checker.check(text)).map((i) => i.ruleId)).toEqual(["in-tag", "outside"]);
+	});
+});
+
 describe("Checker.check on Markdown notes", () => {
 	function providerSeeing(issues: Issue[]) {
 		const seen: string[] = [];
