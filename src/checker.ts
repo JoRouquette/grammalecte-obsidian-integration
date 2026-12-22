@@ -2,7 +2,7 @@ import { Notice } from "obsidian";
 import { t } from "./i18n";
 import type { EditorView } from "@codemirror/view";
 import { clearIssuesEffect, setIssuesEffect } from "./editor/extension";
-import { isListItemCapital, isMaskArtifact } from "./issueFilters";
+import { followsMaskedZone, isListItemCapital, isMaskArtifact } from "./issueFilters";
 import { compilePatterns, maskText } from "./markdown";
 import { truncateText } from "./offsets";
 import { countBreakdown } from "./status";
@@ -94,6 +94,17 @@ export class Checker {
 			patterns: compilePatterns(this.settings.ignoredPatterns),
 			linkNames: this.settings.readLinkNames,
 		});
+		// The zones that show something (no Markdown, no comments: a comment renders nothing): a word right after one of them does not start a paragraph.
+		let zonedText: string | undefined;
+		const zoned = (): string =>
+			(zonedText ??= maskText(text, {
+				markdown: false,
+				templater: this.settings.ignoreTemplater,
+				inlineFields: this.settings.ignoreInlineFields,
+				urls: this.settings.ignoreUrls,
+				phonetics: false,
+				patterns: [],
+			}));
 		const issues = await provider.check(source, {
 			grammar: this.settings.checkGrammar,
 			spelling: this.settings.checkSpelling,
@@ -114,6 +125,7 @@ export class Checker {
 			// Blanks that only stand for masked markers are not a double space.
 			.filter((issue) => !isMaskArtifact(text, source, issue))
 			.filter((issue) => !(this.settings.ignoreListItemCapital && isListItemCapital(text, issue)))
+			.filter((issue) => !followsMaskedZone(text, zoned, issue))
 			.filter(
 				(issue) =>
 					!ignoredRules.has(issue.ruleId) &&

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compilePattern, compilePatterns, isValidPattern, maskMarkdown, maskText } from "../src/markdown";
+import { blankTemplater, compilePattern, compilePatterns, isValidPattern, maskMarkdown, maskText } from "../src/markdown";
 
 function assertSameLength(source: string): string {
 	const masked = maskMarkdown(source);
@@ -598,5 +598,57 @@ describe("wikilink names", () => {
 		expect(names("[[Cible|alias]]")).toBe(maskMarkdown("[[Cible|alias]]"));
 		expect(maskMarkdown("de la [[Monairie]] sont")).toBe(`de la ${" ".repeat("[[Monairie]]".length)} sont`);
 		expect(maskMarkdown("de la [[Monairie]] sont", { linkNames: false })).toBe(maskMarkdown("de la [[Monairie]] sont"));
+	});
+});
+
+describe("maskText: a Templater tag quoted in code", () => {
+	const on = { markdown: true, phonetics: false, templater: true, patterns: [] as RegExp[] };
+	const off = { ...on, markdown: false };
+
+	it("does not open a tag at a `<%` written in inline code", () => {
+		const source = "Voir `<%` pour ouvrir.\nUne phrase à vérifier.\nPuis `%>` pour fermer.";
+		expect(maskText(source, on)).toContain("Une phrase à vérifier.");
+	});
+
+	it("does not open a tag at a `<%` written in a fenced block", () => {
+		const source = "```\n<%\n```\n\nProse visible.\n\n```\n%>\n```\n";
+		expect(maskText(source, on)).toContain("Prose visible.");
+	});
+
+	it("still blanks a real tag next to a quoted one", () => {
+		const source = "Écrire `<%` ouvre une balise : <% tp.date.now() %> ici.";
+		const masked = maskText(source, on);
+		expect(masked).toHaveLength(source.length);
+		expect(masked).not.toContain("tp.date");
+		expect(masked.endsWith(" ici.")).toBe(true);
+	});
+
+	it("blanks a tag that holds a template literal", () => {
+		const source = "avant <% `a` + tp.file.title %> après";
+		expect(maskText(source, on)).toBe("avant " + " ".repeat("<% `a` + tp.file.title %>".length) + " après");
+	});
+
+	it("blanks a tag in the frontmatter", () => {
+		const source = "---\ntitre: <% tp.file.title %>\n---\nTexte.";
+		expect(maskText(source, off)).toBe("---\ntitre: " + " ".repeat("<% tp.file.title %>".length) + "\n---\nTexte.");
+	});
+
+	it("closes a tag at the first %> even when a lone backtick stands in it", () => {
+		const source = "<% tp.x + '`' %> puis `code` fin";
+		const masked = maskText(source, on);
+		expect(masked).not.toContain("tp.x");
+		expect(masked.startsWith(" ".repeat("<% tp.x + '`' %>".length))).toBe(true);
+	});
+
+	it("closes a tag at the first %> even when that %> stands between backticks", () => {
+		const source = "<% tp.x(`a%>b`) %> reste";
+		// `quoted` is the text with its code blanked: the `%>` inside the backticks is hidden there, but the tag still ends at it.
+		const quoted = source.replace(/`[^`]+`/, (code) => " ".repeat(code.length));
+		expect(blankTemplater(source, source, quoted)).toBe(" ".repeat("<% tp.x(`a%>".length) + "b`) %> reste");
+	});
+
+	it("keeps masking a tag written in a code block when Markdown masking is off", () => {
+		const source = "```js\nconst d = '<% tp.date.now() %>';\n```";
+		expect(maskText(source, off)).toBe("```js\nconst d = '" + " ".repeat("<% tp.date.now() %>".length) + "';\n```");
 	});
 });

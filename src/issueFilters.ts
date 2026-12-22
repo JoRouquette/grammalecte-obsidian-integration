@@ -26,6 +26,22 @@ export function isMaskArtifact(text: string, masked: string, issue: Pick<Issue, 
 	return realBlanks <= (issue.ruleId.startsWith("tab_") ? 0 : 1);
 }
 
+/**
+ * True for a "capital letter at the start of a paragraph" issue on a word that follows a masked
+ * zone on its line (a Templater tag, the key of a Dataview field, a comment, a URL): in the note
+ * that word does not start the paragraph. `zoned` is the text with only those zones blanked, or a
+ * function that makes it (called only for a capital-letter issue).
+ */
+export function followsMaskedZone(text: string, zoned: string | (() => string), issue: Pick<Issue, "from" | "ruleId">): boolean {
+	if (!CAPITAL_AT_START_RULES.has(issue.ruleId.normalize("NFC"))) return false;
+	const zones = typeof zoned === "function" ? zoned() : zoned;
+	const lineStart = text.lastIndexOf("\n", issue.from - 1) + 1;
+	for (let i = lineStart; i < issue.from; i++) {
+		if (!/\s/.test(text.charAt(i)) && /\s/.test(zones.charAt(i))) return true;
+	}
+	return false;
+}
+
 /** True for a "capital letter at the start of a paragraph" issue sitting on the first word of a list item. */
 export function isListItemCapital(text: string, issue: Pick<Issue, "from" | "ruleId">): boolean {
 	if (!CAPITAL_AT_START_RULES.has(issue.ruleId.normalize("NFC"))) return false;

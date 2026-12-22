@@ -570,6 +570,22 @@ describe("Checker.check on Markdown notes", () => {
 		expect((await strict.check(text)).map((i) => i.word)).toEqual(["arcanique"]);
 	});
 
+	it("does not ask for a capital letter on the word that follows a masked zone at the start of a line", async () => {
+		const text = "Liste :\n- statut:: en cours\n<% tp.file.title %> le texte";
+		const first = text.indexOf("en cours");
+		const second = text.indexOf("le texte");
+		const issues = [
+			issue({ from: first, to: first + 2, ruleId: "majuscule_début_paragraphe" }),
+			issue({ from: second, to: second + 2, ruleId: "majuscule_début_paragraphe" }),
+		];
+		providerSeeing(issues);
+		const on = { ignoreMarkdownSyntax: true, ignoreListItemCapital: false, ignoreTemplater: true, ignoreInlineFields: true };
+		expect(await new Checker(fakePlugin(on) as never).check(text)).toEqual([]);
+		providerSeeing(issues);
+		const off = { ignoreMarkdownSyntax: true, ignoreListItemCapital: false, ignoreTemplater: false, ignoreInlineFields: false };
+		expect((await new Checker(fakePlugin(off) as never).check(text)).map((i) => i.word)).toEqual(["en", "le"]);
+	});
+
 	it("keeps the capital letter rule for a paragraph", async () => {
 		const text = "arcanique est un mot";
 		providerSeeing([issue({ from: 0, to: 9, ruleId: "majuscule_début_paragraphe" })]);

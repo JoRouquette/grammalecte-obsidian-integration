@@ -178,7 +178,7 @@ Nothing is hard-coded. The *Bulk fixes* settings decide what is corrected:
 | **Grammar mistakes** | Report grammar errors |
 | **Spelling mistakes** | Report unknown words |
 | **Ignore Markdown syntax** | Blank out code, math, link targets and frontmatter before checking |
-| **Ignore Templater tags** | Skip Templater tags, from `<%` to `%>`, including those that span several lines. On by default; a `<%` with no closing `%>` is still checked |
+| **Ignore Templater tags** | Skip Templater tags, from `<%` to `%>`, including those that span several lines. On by default; a `<%` with no closing `%>` is still checked, and, with *Ignore Markdown syntax*, a `<%` quoted in inline code or a fenced block opens no tag (not in an indented block, nor between double backticks) |
 | **Ignore comments** | Skip Obsidian comments (`%% ... %%`) and HTML comments (`<!-- ... -->`), including multi-line ones. On by default; a comment with no closing mark is still checked |
 | **Ignore Dataview field names** | Skip the name and the `::` of a Dataview inline field such as `status::` or `[status:: done]`; the value stays checked. On by default |
 | **Ignore bare web addresses** | Skip `http://` and `https://` addresses written in the text, without the punctuation that ends the sentence. On by default |
