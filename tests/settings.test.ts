@@ -87,6 +87,8 @@ describe("sanitizeSettings", () => {
 			gcOptions: { apos: false },
 			ignoredRules: ["a", "b"],
 			ignoredWords: ["mot"],
+			sharedDictionary: true,
+			sharedDictionaryPath: "mots.md",
 			ignoredPatterns: ["a+"],
 			maxTextLength: 1234,
 			bulkFixCategories: ["apos", "ocr"],
