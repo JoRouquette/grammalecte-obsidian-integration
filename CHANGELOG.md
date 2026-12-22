@@ -1,3 +1,9 @@
+## [1.10.1](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.10.0...1.10.1) (2026-12-22)
+
+### Bug Fixes
+
+* ne plus afficher les listes des réglages en double ([2f717ad](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/2f717ad84320ba061da911901fcb5fa91990830f))
+
 ## [1.10.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.9.0...1.10.0) (2026-12-22)
 
 ### Features
