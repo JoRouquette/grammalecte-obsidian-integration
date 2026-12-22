@@ -87,6 +87,9 @@ export class Checker {
 		const source = maskText(text, {
 			markdown: this.settings.ignoreMarkdownSyntax,
 			templater: this.settings.ignoreTemplater,
+			comments: this.settings.ignoreComments,
+			inlineFields: this.settings.ignoreInlineFields,
+			urls: this.settings.ignoreUrls,
 			phonetics: this.settings.ignorePhonetics,
 			patterns: compilePatterns(this.settings.ignoredPatterns),
 			linkNames: this.settings.readLinkNames,

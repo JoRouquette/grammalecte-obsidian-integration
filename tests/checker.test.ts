@@ -484,6 +484,44 @@ describe("Checker Templater masking", () => {
 	});
 });
 
+describe("Checker comment, field and URL masking", () => {
+	const text = "Avant %%note%% puis\nstatut:: fini voir https://x.fr/a_b ici faute.";
+	const comment = text.indexOf("%%");
+	const field = text.indexOf("statut");
+	const url = text.indexOf("https");
+	const word = text.indexOf("faute");
+
+	function provide() {
+		createProvider.mockReturnValue({
+			check: () =>
+				Promise.resolve([
+					issue({ from: comment + 2, to: comment + 6, ruleId: "in-comment" }),
+					issue({ from: field, to: field + 6, ruleId: "in-field" }),
+					issue({ from: url + 8, to: url + 12, ruleId: "in-url" }),
+					issue({ from: word, to: word + 5, ruleId: "outside" }),
+				]),
+			unload: vi.fn(),
+		});
+	}
+
+	it("drops the issues inside each family when its setting is on", async () => {
+		provide();
+		const checker = new Checker(fakePlugin({ ignoreComments: true, ignoreInlineFields: true, ignoreUrls: true }) as never);
+		expect((await checker.check(text)).map((i) => i.ruleId)).toEqual(["outside"]);
+	});
+
+	it.each([
+		["ignoreComments", "in-comment"],
+		["ignoreInlineFields", "in-field"],
+		["ignoreUrls", "in-url"],
+	])("keeps the issue of a family when %s is off", async (key, ruleId) => {
+		provide();
+		const on = { ignoreComments: true, ignoreInlineFields: true, ignoreUrls: true };
+		const checker = new Checker(fakePlugin({ ...on, [key]: false }) as never);
+		expect((await checker.check(text)).map((i) => i.ruleId)).toContain(ruleId);
+	});
+});
+
 describe("Checker.check on Markdown notes", () => {
 	function providerSeeing(issues: Issue[]) {
 		const seen: string[] = [];

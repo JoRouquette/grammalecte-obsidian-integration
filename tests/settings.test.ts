@@ -14,6 +14,17 @@ describe("createDefaultSettings", () => {
 	});
 });
 
+describe("Comment, field and URL settings", () => {
+	it.each(["ignoreComments", "ignoreInlineFields", "ignoreUrls"] as const)(
+		"%s is on by default and falls back to on for a value of the wrong type",
+		(key) => {
+			expect(DEFAULT_SETTINGS[key]).toBe(true);
+			expect(sanitizeSettings({ [key]: "non" })[key]).toBe(true);
+			expect(sanitizeSettings({ [key]: false })[key]).toBe(false);
+		},
+	);
+});
+
 describe("Templater setting", () => {
 	it("is on by default and falls back to on for a value of the wrong type", () => {
 		expect(DEFAULT_SETTINGS.ignoreTemplater).toBe(true);
@@ -67,6 +78,9 @@ describe("sanitizeSettings", () => {
 			checkSpelling: false,
 			ignoreMarkdownSyntax: false,
 			ignoreTemplater: false,
+			ignoreComments: false,
+			ignoreInlineFields: false,
+			ignoreUrls: false,
 			ignorePhonetics: false,
 			readLinkNames: false,
 			ignoreListItemCapital: false,

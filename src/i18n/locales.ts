@@ -228,6 +228,14 @@ export const en = {
 			ignoreTemplater: "Ignore Templater tags",
 			ignoreTemplaterDesc:
 				"Skip Templater tags, from <% to %>, including the ones that span several lines. A <% with no closing %> is still checked.",
+			ignoreComments: "Ignore comments",
+			ignoreCommentsDesc:
+				"Skip Obsidian comments (%% ... %%) and HTML comments (<!-- ... -->), including the ones that span several lines. A comment with no closing mark is still checked.",
+			ignoreInlineFields: "Ignore Dataview field names",
+			ignoreInlineFieldsDesc:
+				"Skip the name and the :: of a Dataview inline field, such as status:: or [status:: done]. The value after it is still checked.",
+			ignoreUrls: "Ignore bare web addresses",
+			ignoreUrlsDesc: "Skip http:// and https:// addresses written in the text, without the punctuation that ends the sentence.",
 			ignorePhonetics: "Ignore phonetic transcriptions",
 			ignorePhoneticsDesc:
 				"Skip text between slashes or square brackets that holds phonetic alphabet (IPA) symbols, such as /likɔtʃe/ or [ʃa]. Text without any such symbol is still checked.",
@@ -530,6 +538,14 @@ export const fr: Translations = {
 			ignoreTemplater: "Ignorer les balises Templater",
 			ignoreTemplaterDesc:
 				"Ne vérifie pas les balises Templater, de <% à %>, y compris celles qui s’étendent sur plusieurs lignes. Un <% sans %> de fermeture reste vérifié.",
+			ignoreComments: "Ignorer les commentaires",
+			ignoreCommentsDesc:
+				"Ne vérifie pas les commentaires Obsidian (%% ... %%) ni les commentaires HTML (<!-- ... -->), y compris sur plusieurs lignes. Un commentaire sans marque de fermeture reste vérifié.",
+			ignoreInlineFields: "Ignorer les noms de champs Dataview",
+			ignoreInlineFieldsDesc:
+				"Ne vérifie pas le nom ni le :: d’un champ Dataview en ligne, comme statut:: ou [statut:: fini]. La valeur qui suit reste vérifiée.",
+			ignoreUrls: "Ignorer les adresses web nues",
+			ignoreUrlsDesc: "Ne vérifie pas les adresses http:// et https:// écrites dans le texte, sans la ponctuation qui termine la phrase.",
 			ignorePhonetics: "Ignorer les transcriptions phonétiques",
 			ignorePhoneticsDesc:
 				"Ne vérifie pas le texte entre barres obliques ou entre crochets qui contient des symboles de l’alphabet phonétique international, comme /likɔtʃe/ ou [ʃa]. Un texte sans aucun de ces symboles reste vérifié.",

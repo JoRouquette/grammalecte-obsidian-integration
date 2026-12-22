@@ -240,20 +240,131 @@ export function blankTemplater(masked: string, original: string): string {
 	return parts.join("");
 }
 
+/** The comment marks: Obsidian `%% ... %%` and HTML `<!-- ... -->`. */
+const COMMENT_MARKS: readonly (readonly [string, string])[] = [
+	["%%", "%%"],
+	["<!--", "-->"],
+];
+
+/**
+ * Blanks in `masked` every comment of `original`, on one line or on several, marks included.
+ * One pass: the nearest opening mark wins, so a `%%` inside an HTML comment, or a `<!--` inside
+ * an Obsidian comment, is not paired on its own. A mark with no closing mark after it is left
+ * alone, and its kind is dropped from then on: no later mark of that kind can be closed either,
+ * so the scan stays linear. Offsets do not move.
+ *
+ * `original` should come with code, maths and frontmatter already blanked (see `maskText`), so a
+ * `%%` inside a code block is not taken for a comment mark.
+ */
+function blankComments(masked: string, original: string): string {
+	const parts: string[] = [];
+	const next: number[] = COMMENT_MARKS.map(() => -2);
+	const alive: boolean[] = COMMENT_MARKS.map(() => true);
+	let cursor = 0;
+	let from = 0;
+	for (;;) {
+		let kind = -1;
+		let start = -1;
+		for (let k = 0; k < COMMENT_MARKS.length; k++) {
+			if (!alive[k]) continue;
+			const mark = COMMENT_MARKS[k];
+			if (mark === undefined) continue;
+			if ((next[k] ?? -2) < from) next[k] = original.indexOf(mark[0], from);
+			const position = next[k] ?? -1;
+			if (position === -1) {
+				alive[k] = false;
+				continue;
+			}
+			if (start === -1 || position < start) {
+				start = position;
+				kind = k;
+			}
+		}
+		if (kind === -1) break;
+		const [open, close] = COMMENT_MARKS[kind] ?? ["", ""];
+		const closing = original.indexOf(close, start + open.length);
+		if (closing === -1) {
+			alive[kind] = false;
+			continue;
+		}
+		const end = closing + close.length;
+		parts.push(masked.slice(cursor, start), blank(original.slice(start, end)));
+		cursor = end;
+		from = end;
+	}
+	if (cursor === 0) return masked;
+	parts.push(masked.slice(cursor));
+	return parts.join("");
+}
+
+/** `text` with the frontmatter, fenced and indented code, inline code and maths blanked: where a comment mark means nothing. */
+function withoutCode(text: string): string {
+	const scan = blankIndentedCode(blankFencedCode(text.replace(FRONTMATTER, blank)));
+	return scan.replace(/`[^`\n]+`/g, blank).replace(/\$\$[\s\S]*?\$\$/g, blank).replace(/\$[^$\n]+\$/g, blank);
+}
+
+/**
+ * A Dataview inline field: `key:: value` at the start of a line (after an optional list marker),
+ * or `[key:: value]` and `(key:: value)`. A key is letters, digits, `_`, `-`, `/` and spaces, at
+ * most 60 characters, and the `::` must be followed by a space or a tab, so `std::vector` or a
+ * key in the middle of a line is never matched. Group 1 is the text before the key on a line,
+ * group 2 the key and `::` of that form, group 3 the key and `::` of a bracket form (its opening
+ * bracket is part of the match).
+ */
+const INLINE_FIELD_PATTERN =
+	/^([ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?)([\p{L}\p{N}_][\p{L}\p{N}_ /-]{0,59}::)(?=[ \t])|([[(][\p{L}\p{N}_][\p{L}\p{N}_ /-]{0,59}::)(?=[ \t])/gmu;
+
+/** Blanks the key and the `::` of every Dataview inline field of `original` in `masked`. Offsets do not move. */
+function blankInlineFields(masked: string, original: string): string {
+	const parts: string[] = [];
+	let cursor = 0;
+	for (const match of original.matchAll(INLINE_FIELD_PATTERN)) {
+		const key = match[2] ?? match[3] ?? "";
+		const start = match.index + (match[2] === undefined ? 0 : (match[1] ?? "").length);
+		if (key === "" || start < cursor) continue;
+		parts.push(masked.slice(cursor, start), blank(key));
+		cursor = start + key.length;
+	}
+	if (cursor === 0) return masked;
+	parts.push(masked.slice(cursor));
+	return parts.join("");
+}
+
+/**
+ * A bare URL: `http://` or `https://` up to the next space, angle bracket or square bracket,
+ * without the punctuation that ends a sentence, a closing quote, or a trailing emphasis marker.
+ * A closing parenthesis is left out too, so a wiki address that ends with one keeps it visible.
+ */
+const BARE_URL_PATTERN = /https?:\/\/[^\s<>[\]]*[^\s<>[\].,;:!?'"*_)»”’…]/gi;
+
 export interface MaskOptions {
 	markdown: boolean;
 	phonetics: boolean;
 	/** Skip Templater tags. Independent of `markdown`, like `phonetics`. */
 	templater?: boolean;
+	/** Skip Obsidian comments (`%% %%`) and HTML comments, on one line or several. Independent of `markdown`. */
+	comments?: boolean;
+	/** Skip the key and the `::` of Dataview inline fields. Independent of `markdown`. */
+	inlineFields?: boolean;
+	/** Skip bare `http://` and `https://` URLs. Independent of `markdown`. */
+	urls?: boolean;
 	patterns: readonly RegExp[];
 	/** Let Grammalecte read the name of a wikilink in its sentence (see `MarkdownMaskOptions`). */
 	linkNames?: boolean;
 }
 
-/** The text Grammalecte is given: Markdown syntax, Templater tags, transcriptions and user patterns replaced by spaces. */
+/**
+ * The text Grammalecte is given: Markdown syntax, Templater tags, comments, Dataview field keys,
+ * bare URLs, transcriptions and user patterns replaced by spaces.
+ */
 export function maskText(text: string, options: MaskOptions): string {
 	let masked = options.markdown ? maskMarkdown(text, { linkNames: options.linkNames === true }) : text;
 	if (options.templater) masked = blankTemplater(masked, text);
+	if (options.comments) {
+		masked = blankComments(masked, withoutCode(text));
+	}
+	if (options.inlineFields) masked = blankInlineFields(masked, text);
+	if (options.urls) masked = blankMatches(masked, text, BARE_URL_PATTERN);
 	if (options.phonetics) masked = blankMatches(masked, text, PHONETIC_PATTERN);
 	for (const pattern of options.patterns) masked = blankMatches(masked, text, pattern);
 	return masked;

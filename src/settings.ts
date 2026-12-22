@@ -42,6 +42,12 @@ export interface GrammalecteSettings {
 	ignoreMarkdownSyntax: boolean;
 	/** Skip Templater tags (`<% ... %>` and its variants, on one line or several). */
 	ignoreTemplater: boolean;
+	/** Skip Obsidian comments (`%% ... %%`) and HTML comments, on one line or several. */
+	ignoreComments: boolean;
+	/** Skip the key and the `::` of Dataview inline fields (`key:: value`); the value stays checked. */
+	ignoreInlineFields: boolean;
+	/** Skip bare `http://` and `https://` URLs. */
+	ignoreUrls: boolean;
 	/** Skip transcriptions such as /likɔtʃe/ (text between slashes or brackets that holds IPA symbols). */
 	ignorePhonetics: boolean;
 	/** Let the name of a wikilink be read as part of its sentence; the name itself is never checked. */
@@ -85,6 +91,9 @@ export const DEFAULT_SETTINGS: GrammalecteSettings = {
 	checkSpelling: true,
 	ignoreMarkdownSyntax: true,
 	ignoreTemplater: true,
+	ignoreComments: true,
+	ignoreInlineFields: true,
+	ignoreUrls: true,
 	ignorePhonetics: true,
 	readLinkNames: true,
 	ignoreListItemCapital: true,

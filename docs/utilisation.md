@@ -106,6 +106,12 @@ Avec **Ignore Markdown syntax** (activé par défaut), le plugin ne vérifie pas
 
 Avec **Ignore Templater tags** (activé par défaut), le plugin ne vérifie pas les balises Templater : tout ce qui se trouve de `<%` à `%>`, y compris sur plusieurs lignes et avec les variantes `<%*`, `<%-`, `<%_`, `-%>` et `_%>`. Un `<%` sans `%>` de fermeture reste vérifié. Les balises sont repérées dans le texte brut : un `<%` cité en code en ligne, suivi plus loin d'un `%>`, masque aussi le texte entre les deux.
 
+Avec **Ignore comments** (activé par défaut), le plugin ne vérifie pas les commentaires Obsidian (`%% ... %%`) ni les commentaires HTML (`<!-- ... -->`), y compris sur plusieurs lignes. Un commentaire sans marque de fermeture reste vérifié. Les marques écrites dans du code (bloc, code en ligne), dans les formules ou dans le frontmatter ne comptent pas. Dans un même passage, la marque la plus proche gagne : un `%%` à l'intérieur d'un commentaire HTML n'ouvre pas de commentaire Obsidian.
+
+Avec **Ignore Dataview field names** (activé par défaut), le plugin ne vérifie pas le nom ni le `::` d'un champ Dataview en ligne : `statut:: fini` en début de ligne (après une puce éventuelle), `[statut:: fini]` ou `(statut:: fini)`. La valeur reste vérifiée. Un nom de champ ne contient que des lettres, des chiffres, `_`, `-`, `/` et des espaces (60 caractères au plus) et le `::` est suivi d'un espace : `std::vector` ou un `::` en milieu de phrase ne sont pas touchés.
+
+Avec **Ignore bare web addresses** (activé par défaut), le plugin ne vérifie pas les adresses `http://` et `https://` écrites dans le texte, sans la ponctuation qui termine la phrase.
+
 Avec **Ignore phonetic transcriptions** (activé par défaut), le plugin ne vérifie pas non plus une transcription : un texte entre barres obliques (`/likɔtʃe/`) ou entre crochets (`[ʃa]`) qui contient au moins un symbole de l'alphabet phonétique international. Un `et/ou` ou un `[mot]` ordinaire reste vérifié, de même qu'une transcription écrite uniquement avec des lettres ordinaires (`/ki/`). Pour ce que cette règle ne couvre pas, la liste **Ignored patterns** accepte des expressions régulières.
 
 Avec **Read link names in their sentence** (activé par défaut), un wikilink sans alias est lu comme son nom : dans `la [[Monairie]] sont`, Grammalecte voit « la Monairie sont » et ne propose plus de corriger « la » en « là », et `l'[[Arali]]` reste une apostrophe. Le nom lui-même n'est jamais signalé ni corrigé, la cible du lien n'est pas modifiée. Désactivé, un wikilink sans alias est ignoré en entier.
@@ -155,6 +161,9 @@ Rien n'est figé dans le code, les réglages de la section *Bulk fixes* déciden
 | **Spelling mistakes** | Signaler les mots inconnus |
 | **Ignore Markdown syntax** | Neutraliser code, maths, cibles de liens et frontmatter avant la vérification |
 | **Ignore Templater tags** | Ne pas vérifier les balises Templater, de `<%` à `%>`, y compris sur plusieurs lignes. Activé par défaut ; un `<%` sans `%>` de fermeture reste vérifié |
+| **Ignore comments** | Ne pas vérifier les commentaires `%% ... %%` et `<!-- ... -->`, y compris sur plusieurs lignes. Activé par défaut ; un commentaire sans marque de fermeture reste vérifié |
+| **Ignore Dataview field names** | Ne pas vérifier le nom ni le `::` d'un champ Dataview en ligne ; la valeur reste vérifiée. Activé par défaut |
+| **Ignore bare web addresses** | Ne pas vérifier les adresses `http://` et `https://` écrites dans le texte. Activé par défaut |
 | **Ignore phonetic transcriptions** | Ne pas vérifier le texte entre barres obliques ou entre crochets qui contient des symboles de l'alphabet phonétique international, comme `/likɔtʃe/`. Activé par défaut ; un texte sans aucun de ces symboles reste vérifié |
 | **Read link names in their sentence** | Lire un wikilink sans alias comme son nom, pour que la phrase reste correcte aux yeux de Grammalecte. Activé par défaut |
 | **No capital letter at the start of a list item** | Ne pas demander de majuscule au premier mot d'un élément de liste. Activé par défaut |
