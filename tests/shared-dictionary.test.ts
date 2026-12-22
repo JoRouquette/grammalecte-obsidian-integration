@@ -16,7 +16,7 @@ vi.mock("../src/providers", () => ({ createProvider: () => provider }));
 
 import { TFile } from "obsidian";
 import { Checker } from "../src/checker";
-import { appendWords, dictionaryWords } from "../src/dictionary/format";
+import { appendWords, dictionaryWords, removeWords } from "../src/dictionary/format";
 import { SharedDictionary, dictionaryPath } from "../src/dictionary/shared";
 import { obsidianSpeller, type SpellerSession } from "../src/dictionary/speller";
 import GrammalectePlugin from "../src/main";
@@ -264,5 +264,117 @@ describe("adding a word from the editor", () => {
 		const { instance } = plugin(true, false);
 		await instance.addIgnoredWord("Velune");
 		expect(instance.settings.ignoredWords).toEqual(["Velune"]);
+	});
+});
+
+describe("removing from the dictionary note", () => {
+	it("drops every line of the word, whatever its case or Unicode form, and nothing else", () => {
+		const note = "---\nalias: Velune\n---\n# Velune\n- Velune | prénom f\r\n\n- Kraxis\nvelune\n- \u00c9t\u00e9\n";
+		expect(removeWords(note, "VELUNE")).toBe("---\nalias: Velune\n---\n# Velune\n\n- Kraxis\n- \u00c9t\u00e9\n");
+		expect(removeWords("- \u00c9t\u00e9\n- Ete\n", "e\u0301te\u0301")).toBe("- Ete\n");
+		expect(removeWords(note, "Zorgan")).toBe(note);
+	});
+
+	it("removes the word from the note and from Obsidian, and a check does not bring it back", async () => {
+		const { dictionary, vault, speller } = setup({
+			files: { [PATH]: "- Velune\n- Kraxis\n" },
+			obsidian: ["Velune", "velune", "Kraxis"],
+		});
+		expect(await dictionary.tryRemove("Velune")).toBe(true);
+		expect(vault.files.get(PATH)).toBe("- Kraxis\n");
+		expect([...speller.words]).toEqual(["Kraxis"]);
+		expect([...(await dictionary.keys())]).toEqual(["kraxis"]);
+		expect(vault.files.get(PATH)).toBe("- Kraxis\n");
+	});
+
+	it("does not let a check running at the same time bring the word back", async () => {
+		const { dictionary, speller } = setup({ files: { [PATH]: "Velune\n" }, obsidian: [] });
+		await Promise.all([dictionary.keys(), dictionary.tryRemove("Velune")]);
+		expect([...speller.words]).toEqual([]);
+	});
+
+	it("leaves Obsidian alone, and says so, when the note cannot be written", async () => {
+		const { dictionary, vault, speller } = setup({ files: { [PATH]: "Velune" }, obsidian: ["Velune"] });
+		vault.process.mockRejectedValue(new Error("read only"));
+		expect(await dictionary.tryRemove("Velune")).toBe(false);
+		expect(speller.remove).not.toHaveBeenCalled();
+	});
+
+	it("removes from the note alone without Obsidian's dictionary, creating no note", async () => {
+		const { dictionary, vault } = setup({ speller: false });
+		expect(await dictionary.tryRemove("Velune")).toBe(true);
+		expect(vault.create).not.toHaveBeenCalled();
+	});
+
+	it("lists each word of the note once", async () => {
+		const { dictionary } = setup({ files: { [PATH]: "Velune\nvelune\nKraxis\n" } });
+		expect(await dictionary.listWords()).toEqual(["Velune", "Kraxis"]);
+	});
+});
+
+describe("migrating the plugin's list", () => {
+	const ignored = ["Velune", "\u00c9t\u00e9", "e\u0301te\u0301", "velune", "Kraxis"];
+
+	it("copies the missing words into the note once, however often it is run", async () => {
+		const { dictionary, vault } = setup({ files: { [PATH]: "- kraxis\n" } });
+		const words = [...ignored];
+		expect(await dictionary.tryImport(words)).toBe(2);
+		expect(vault.files.get(PATH)).toBe("- kraxis\n- Velune\n- \u00c9t\u00e9\n");
+		expect(await dictionary.tryImport(words)).toBe(0);
+		expect(vault.files.get(PATH)).toBe("- kraxis\n- Velune\n- \u00c9t\u00e9\n");
+		expect(words).toEqual(ignored);
+	});
+
+	it("returns null when the note cannot be written", async () => {
+		const { dictionary, vault } = setup();
+		vault.create.mockRejectedValue(new Error("read only"));
+		expect(await dictionary.tryImport(["Velune"])).toBeNull();
+	});
+
+	it("leaves the plugin's list to work alone once sharing is turned off", async () => {
+		provider.check.mockResolvedValue([
+			{ from: 0, to: 6, kind: "spelling", message: "m", suggestions: [], ruleId: "s", word: "" },
+		]);
+		const { dictionary, settings } = setup();
+		settings.ignoredWords = ["Velune"];
+		await dictionary.tryImport(settings.ignoredWords);
+		settings.sharedDictionary = false;
+		expect(settings.ignoredWords).toEqual(["Velune"]);
+		expect(await new Checker({ settings, dictionary } as never).check("Velune")).toHaveLength(0);
+	});
+});
+
+describe("removing a shared word from the plugin", () => {
+	beforeEach(() => {
+		vi.stubGlobal("window", { setTimeout: vi.fn(), clearTimeout: vi.fn() });
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	function plugin(noteWritten: boolean) {
+		const instance = new (GrammalectePlugin as unknown as new () => GrammalectePlugin)();
+		instance.settings = {
+			...createDefaultSettings(),
+			sharedDictionary: true,
+			ignoredWords: ["Velune", "Kraxis", "velune"],
+		};
+		const tryRemove = vi.spyOn(instance.dictionary, "tryRemove").mockResolvedValue(noteWritten);
+		const save = vi.spyOn(instance, "saveSettings").mockResolvedValue();
+		return { instance, tryRemove, save };
+	}
+
+	it("also leaves the plugin's list, so that it does not come back", async () => {
+		const { instance, tryRemove, save } = plugin(true);
+		expect(await instance.removeSharedWord("Velune")).toBe(true);
+		expect(tryRemove).toHaveBeenCalledExactlyOnceWith("Velune");
+		expect(instance.settings.ignoredWords).toEqual(["Kraxis"]);
+		expect(save).toHaveBeenCalled();
+	});
+
+	it("keeps the plugin's list when the shared dictionary cannot be written", async () => {
+		const { instance } = plugin(false);
+		expect(await instance.removeSharedWord("Velune")).toBe(false);
+		expect(instance.settings.ignoredWords).toEqual(["Velune", "Kraxis", "velune"]);
 	});
 });
