@@ -19,6 +19,7 @@ import { Checker } from "../src/checker";
 import { appendWords, dictionaryWords, removeWords } from "../src/dictionary/format";
 import { SharedDictionary, dictionaryPath } from "../src/dictionary/shared";
 import { obsidianSpeller, type SpellerSession } from "../src/dictionary/speller";
+import { dictionaryHooks } from "../src/ui/dictionaryHooks";
 import GrammalectePlugin from "../src/main";
 import { createDefaultSettings, sanitizeSettings } from "../src/settings";
 
@@ -42,6 +43,7 @@ function fakeVault(initial: Record<string, string> = {}) {
 			return make(path);
 		}),
 		createFolder: vi.fn(async () => undefined),
+		getMarkdownFiles: vi.fn(() => [...files.keys()].map(make) as TFile[]),
 	};
 }
 
@@ -376,5 +378,105 @@ describe("removing a shared word from the plugin", () => {
 		const { instance } = plugin(false);
 		expect(await instance.removeSharedWord("Velune")).toBe(false);
 		expect(instance.settings.ignoredWords).toEqual(["Velune", "Kraxis", "velune"]);
+	});
+});
+
+describe("lines of the note that are not words", () => {
+	it("skips comment blocks, code blocks and rules", () => {
+		const note = "%%\nprive\n%%\n<!--\ncache\n-->\n```\ncode\n```\n---\n* * *\nVelune %% prénom %%\n";
+		expect(dictionaryWords(note)).toEqual(["Velune"]);
+		expect(removeWords(note, "prive")).toBe(note);
+	});
+
+	it("reads what follows a comment mark that is never closed", () => {
+		expect(dictionaryWords("%%\nVelune\n")).toEqual(["Velune"]);
+	});
+
+	it("reads numbered items and tasks as their word", () => {
+		expect(dictionaryWords("1. Velune\n- [ ] Kraxis\n2) Zorgan\n")).toEqual(["Velune", "Kraxis", "Zorgan"]);
+	});
+
+	it("keeps the line endings of the note when appending", () => {
+		expect(appendWords("Velune\r\n", ["Kraxis"])).toBe("Velune\r\n- Kraxis\r\n");
+	});
+});
+
+describe("robustness of the shared dictionary", () => {
+	it("cleans a pasted list item before writing it in the note and in Obsidian", async () => {
+		const { dictionary, vault, speller } = setup();
+		expect(await dictionary.tryAdd("- Velune")).toBe(true);
+		expect(vault.files.get(PATH)).toBe("- Velune\n");
+		expect([...speller.words]).toEqual(["Velune"]);
+	});
+
+	it.each(["#tag", "%% x %%", "|a"])("refuses %s, which the note cannot hold", async (entry) => {
+		const { dictionary, vault, speller } = setup();
+		expect(await dictionary.tryAdd(entry)).toBe(false);
+		expect(vault.create).not.toHaveBeenCalled();
+		expect([...speller.words]).toEqual([]);
+	});
+
+	it("finds the note whatever the case of the chosen path", async () => {
+		const { dictionary, vault } = setup({ files: { "dictionnaire grammalecte.md": "Velune\n" } });
+		expect(await dictionary.listWords()).toEqual(["Velune"]);
+		await dictionary.tryAdd("Kraxis");
+		expect(vault.create).not.toHaveBeenCalled();
+	});
+
+	it("says so when Obsidian keeps a removed word", async () => {
+		const { dictionary, speller } = setup({ files: { [PATH]: "Velune" }, obsidian: ["Velune"] });
+		speller.remove.mockReturnValue(false);
+		const { Notice } = await import("obsidian");
+		const shown = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+		expect(await dictionary.tryRemove("Velune")).toBe(true);
+		expect(Notice).toBeDefined();
+		expect(shown).toHaveBeenCalledOnce();
+		shown.mockRestore();
+	});
+
+	it("does not send words to Obsidian while spelling is not checked", async () => {
+		provider.check.mockResolvedValue([]);
+		const { dictionary, settings, session } = setup({ files: { [PATH]: "Velune" } });
+		settings.checkSpelling = false;
+		await new Checker({ settings, dictionary } as never).check("Velune");
+		expect(session).not.toHaveBeenCalled();
+	});
+});
+
+describe("lists of the settings tab", () => {
+	function hooks(shared: boolean) {
+		const plugin = {
+			settings: { ...createDefaultSettings(), sharedDictionary: shared, ignoredWords: ["Velune"] },
+			saveSettings: vi.fn(async () => undefined),
+			removeSharedWord: vi.fn(async () => true),
+			dictionary: { tryAdd: vi.fn(async () => true), listWords: vi.fn(async () => []) },
+		};
+		const reload = vi.fn();
+		return { plugin, reload, ...dictionaryHooks(plugin as never, reload) };
+	}
+
+	it("shares a word added to the plugin's list, then shows it with the note's words", async () => {
+		const { own, plugin, reload } = hooks(true);
+		await own.added?.(["Kraxis"]);
+		expect(plugin.saveSettings).toHaveBeenCalled();
+		expect(plugin.dictionary.tryAdd).toHaveBeenCalledExactlyOnceWith("Kraxis");
+		expect(reload).toHaveBeenCalledWith("words");
+	});
+
+	it("only saves the settings while sharing is off, and leaves removals as they were", async () => {
+		const { own, plugin } = hooks(false);
+		await own.added?.(["Kraxis"]);
+		expect(plugin.saveSettings).toHaveBeenCalled();
+		expect(plugin.dictionary.tryAdd).not.toHaveBeenCalled();
+		expect(own.removed?.("Velune")).toBeNull();
+	});
+
+	it("removes everywhere from either list, and reloads the other one", async () => {
+		const { own, words, plugin, reload } = hooks(true);
+		await own.removed?.("Velune");
+		expect(reload).toHaveBeenLastCalledWith("words");
+		await words.removed?.("Velune");
+		expect(reload).toHaveBeenLastCalledWith("own");
+		expect(plugin.removeSharedWord).toHaveBeenCalledTimes(2);
 	});
 });
