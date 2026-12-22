@@ -40,3 +40,12 @@ export function appendWords(content: string, words: readonly string[]): string {
 	}
 	return next;
 }
+
+/** The note without the lines of this word; every other line is left as it is. */
+export function removeWords(content: string, word: string): string {
+	// Each line keeps its ending. No lookbehind: iOS before 16.4 cannot read one.
+	const lines = content.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+	const start = bodyStart(lines);
+	const key = wordKey(word.trim());
+	return lines.filter((line, index) => index < start || lineWord(line) === "" || wordKey(lineWord(line)) !== key).join("");
+}

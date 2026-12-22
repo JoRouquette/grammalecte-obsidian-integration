@@ -56,6 +56,16 @@ interface DeclarativeTab {
 	update(): void;
 }
 
+/** How a list row reads and saves entries that do not live in the settings alone. */
+interface ListHooks {
+	/** Fills the list once the row is shown. */
+	load?: () => Promise<string[]>;
+	/** Saves new entries; by default the settings are saved. */
+	added?: (entries: string[]) => Promise<unknown>;
+	/** Saves a removal; false puts the entry back. */
+	removed?: (entry: string) => Promise<boolean>;
+}
+
 interface Section {
 	heading?: string;
 	rows: Row[];
@@ -400,6 +410,8 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						t("settings.exceptions.dictionaryDesc"),
 						t("settings.exceptions.dictionaryPlaceholder"),
 						this.plugin.settings.ignoredWords,
+						{},
+						{ removed: (word) => this.removeFromDictionary(word) },
 					),
 					this.listRow(
 						t("settings.exceptions.rules"),
@@ -479,11 +491,67 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 							const path = text.getValue().trim();
 							if (path === this.plugin.settings.sharedDictionaryPath) return;
 							this.plugin.settings.sharedDictionaryPath = path;
-							void this.plugin.saveSettings(false);
+							void this.plugin.saveSettings(false).then(() => this.redraw());
 						});
 					}),
 			},
+			{
+				...this.listRow(
+					t("settings.shared.words"),
+					t("settings.shared.wordsDesc"),
+					t("settings.exceptions.dictionaryPlaceholder"),
+					[],
+					{},
+					{
+						load: () => this.plugin.dictionary.listWords(),
+						added: async (words) => {
+							let written = true;
+							for (const word of words) written = (await this.plugin.dictionary.tryAdd(word)) && written;
+							// The list must not show a word that was not written.
+							if (!written) this.redraw();
+						},
+						removed: async (word) => {
+							const removed = await this.plugin.removeSharedWord(word);
+							// The plugin's own list may have held the word too.
+							if (removed) this.redraw();
+							return removed;
+						},
+					},
+				),
+				visible: enabled,
+			},
+			{
+				name: t("settings.shared.import"),
+				desc: t("settings.shared.importDesc"),
+				visible: () => enabled() && this.plugin.settings.ignoredWords.length > 0,
+				render: (setting) =>
+					setting.addButton((button) =>
+						button.setButtonText(t("settings.shared.importButton")).onClick(() => {
+							this.importWords().catch((error: unknown) => console.error("Grammalecte:", error));
+						}),
+					),
+			},
 		];
+	}
+
+	/** A removal from the plugin's list, which reaches the note and Obsidian while sharing is on. */
+	private async removeFromDictionary(word: string): Promise<boolean> {
+		if (!this.plugin.settings.sharedDictionary) {
+			await this.plugin.saveSettings(false);
+			return true;
+		}
+		const removed = await this.plugin.removeSharedWord(word);
+		// The list of the note's words shows the same word.
+		if (removed) this.redraw();
+		return removed;
+	}
+
+	/** Copies the plugin's words into the note, then shows them in the list of the note's words. */
+	private async importWords(): Promise<void> {
+		const count = await this.plugin.dictionary.tryImport(this.plugin.settings.ignoredWords);
+		if (count === null) return;
+		new Notice(`Grammalecte: ${t("settings.shared.imported", { count })}`);
+		this.redraw();
 	}
 
 	/** One toggle per rule family that the "fix typography" commands may correct. */
@@ -510,7 +578,14 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 	 * A list of exceptions: one line per entry with a button to remove it, and a field to add
 	 * entries (several at once when pasted, one per line or separated by commas).
 	 */
-	private listRow(name: string, desc: string, placeholder: string, values: string[], options: AddOptions = {}): Row {
+	private listRow(
+		name: string,
+		desc: string,
+		placeholder: string,
+		values: string[],
+		options: AddOptions = {},
+		hooks: ListHooks = {},
+	): Row {
 		return {
 			name,
 			desc,
@@ -564,16 +639,29 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						buttons.push(remove);
 						remove.addEventListener("click", () => {
 							const index = buttons.indexOf(remove);
-							if (removeEntry(values, value)) {
-								save();
+							if (!removeEntry(values, value)) return draw(index);
+							const done = (): void => {
 								say(t("settings.exceptions.removed", { value }));
+								draw(index);
+							};
+							if (!hooks.removed) {
+								save();
+								return done();
 							}
-							draw(index);
+							hooks.removed(value).then((removed) => {
+								if (removed) return done();
+								values.push(value);
+								draw(index);
+							}, fail);
 						});
 					}
 					if (focusIndex !== undefined) buttons[Math.min(focusIndex, buttons.length - 1)]?.focus();
 				};
 				draw();
+				hooks.load?.().then((entries) => {
+					values.splice(0, values.length, ...entries);
+					draw();
+				}, fail);
 
 				let typed = "";
 				/** Adds the entries of `raw`. Duplicates are reported only when `notify` is true; a refused entry always is. */
@@ -590,7 +678,8 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 					const messages = result.added.length > 0 ? [t("settings.exceptions.added", { count: result.added.length }), ...notes] : notes;
 					if (result.added.length > 0) {
 						draw();
-						save();
+						if (hooks.added) hooks.added(result.added).catch(fail);
+						else save();
 					}
 					if (messages.length > 0) say(messages.join(" "));
 					return result;

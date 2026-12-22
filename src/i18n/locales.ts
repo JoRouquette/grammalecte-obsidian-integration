@@ -173,7 +173,7 @@ export const en = {
 		installedNotice: "engine installed.",
 	},
 	dictionary: {
-		writeFailed: "The shared dictionary could not be written. The word is kept in the plugin's own list.",
+		writeFailed: "The dictionary note could not be written.",
 	},
 	settings: {
 		language: {
@@ -292,6 +292,12 @@ export const en = {
 			unavailable: "Obsidian's dictionary cannot be reached on this device: only the note and the plugin's list are used.",
 			path: "Dictionary note",
 			pathDesc: "Path of the note in the vault, one word per line.",
+			words: "Words of the note",
+			wordsDesc: "Removing a word here also removes it from Obsidian's dictionary and from the plugin's list.",
+			import: "Copy the plugin's words into the note",
+			importDesc: "Adds the words of the personal dictionary that the note lacks. The plugin's list is kept.",
+			importButton: "Copy",
+			imported: "Words copied into the note: {count}",
 		},
 		exceptions: {
 			heading: "Exceptions",
@@ -492,7 +498,7 @@ export const fr: Translations = {
 		installedNotice: "moteur installé.",
 	},
 	dictionary: {
-		writeFailed: "Impossible d’écrire dans le dictionnaire partagé. Le mot est gardé dans la liste du plugin.",
+		writeFailed: "Impossible d’écrire dans la note du dictionnaire.",
 	},
 	settings: {
 		language: {
@@ -614,6 +620,12 @@ export const fr: Translations = {
 			unavailable: "Le dictionnaire d’Obsidian est inaccessible sur cet appareil : seules la note et la liste du plugin sont utilisées.",
 			path: "Note du dictionnaire",
 			pathDesc: "Chemin de la note dans le coffre, un mot par ligne.",
+			words: "Mots de la note",
+			wordsDesc: "Un mot retiré ici est aussi retiré du dictionnaire d’Obsidian et de la liste du plugin.",
+			import: "Copier les mots du plugin dans la note",
+			importDesc: "Ajoute les mots du dictionnaire personnel qui manquent à la note. La liste du plugin est conservée.",
+			importButton: "Copier",
+			imported: "Mots copiés dans la note" + NB + ": {count}",
 		},
 		exceptions: {
 			heading: "Exceptions",
