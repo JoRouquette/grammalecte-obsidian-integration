@@ -23,6 +23,7 @@ import {
 } from "../settings";
 import { checkServerUrl } from "../url";
 import { isValidPattern } from "../markdown";
+import { dictionaryHooks, type DictionaryList, type ListHooks } from "./dictionaryHooks";
 import { addEntries, removeEntry, sortedEntries, type AddOptions, type AddResult } from "./listEdit";
 import { engineStatus, installEngine, removeEngine } from "../engine/installer";
 
@@ -77,6 +78,8 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 	private generation = 0;
 	/** Entries typed in a list field and not added yet; they are added when the tab closes. */
 	private pendingAdds = new Map<string, () => void>();
+	/** Reads again one of the two lists of words, without redrawing the tab: the focus stays. */
+	private reloadLists = new Map<DictionaryList, () => void>();
 	/** Counts the edits of each server URL, so a test started before an edit does not report. */
 	private testSeq = new Map<ServerKey, number>();
 
@@ -172,6 +175,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		this.pendingCommits.clear();
 		this.urlNotes.clear();
 		this.pendingAdds.clear();
+		this.reloadLists.clear();
 	}
 
 	/** Adds what was typed in the list fields and not added yet, so a redraw of the tab does not lose it. */
@@ -401,7 +405,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						t("settings.exceptions.dictionaryPlaceholder"),
 						this.plugin.settings.ignoredWords,
 						{},
-						(entries) => void this.plugin.shareWords(entries),
+						this.listHooks().own,
 					),
 					this.listRow(
 						t("settings.exceptions.rules"),
@@ -481,7 +485,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 							const path = text.getValue().trim();
 							if (path === this.plugin.settings.sharedDictionaryPath) return;
 							this.plugin.settings.sharedDictionaryPath = path;
-							void this.plugin.saveSettings(false);
+							void this.plugin.saveSettings(false).then(() => this.reloadLists.get("words")?.());
 						};
 						this.pendingAdds.set("shared-path", apply);
 						text.inputEl.addEventListener("blur", apply);
@@ -490,7 +494,41 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						});
 					}),
 			},
+			{
+				...this.listRow(
+					t("settings.shared.words"),
+					t("settings.shared.wordsDesc"),
+					t("settings.exceptions.dictionaryPlaceholder"),
+					[],
+					{},
+					this.listHooks().words,
+				),
+				visible: enabled,
+			},
+			{
+				name: t("settings.shared.import"),
+				desc: t("settings.shared.importDesc"),
+				visible: enabled,
+				render: (setting) =>
+					setting.addButton((button) =>
+						button.setButtonText(t("settings.shared.importButton")).onClick(() => {
+							this.importWords().catch((error: unknown) => console.error("Grammalecte:", error));
+						}),
+					),
+			},
 		];
+	}
+
+	private listHooks(): { own: ListHooks; words: ListHooks } {
+		return dictionaryHooks(this.plugin, (list) => this.reloadLists.get(list)?.());
+	}
+
+	/** Copies the plugin's words into the note, then shows them in the list of the note's words. */
+	private async importWords(): Promise<void> {
+		const count = await this.plugin.dictionary.tryImport(this.plugin.settings.ignoredWords);
+		if (count === null) return;
+		new Notice(`Grammalecte: ${t("settings.shared.imported", { count })}`);
+		this.reloadLists.get("words")?.();
 	}
 
 	/** One toggle per rule family that the "fix typography" commands may correct. */
@@ -523,7 +561,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		placeholder: string,
 		values: string[],
 		options: AddOptions = {},
-		added?: (entries: string[]) => void,
+		hooks: ListHooks = {},
 	): Row {
 		return {
 			name,
@@ -578,16 +616,36 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						buttons.push(remove);
 						remove.addEventListener("click", () => {
 							const index = buttons.indexOf(remove);
-							if (removeEntry(values, value)) {
-								save();
+							const done = (): void => {
 								say(t("settings.exceptions.removed", { value }));
+								draw(index);
+							};
+							const saving = hooks.removed?.(value);
+							if (!saving) {
+								if (!removeEntry(values, value)) return draw(index);
+								save();
+								return done();
 							}
-							draw(index);
+							saving.then((removed) => {
+								if (!removed) return;
+								// The entry may be gone already: the plugin's own list is changed by the removal.
+								removeEntry(values, value);
+								done();
+							}, fail);
 						});
 					}
 					if (focusIndex !== undefined) buttons[Math.min(focusIndex, buttons.length - 1)]?.focus();
 				};
+				const reload = (): void => {
+					if (!hooks.load) return draw();
+					hooks.load().then((entries) => {
+						values.splice(0, values.length, ...entries);
+						draw();
+					}, fail);
+				};
+				if (hooks.id) this.reloadLists.set(hooks.id, reload);
 				draw();
+				if (hooks.load) reload();
 
 				let typed = "";
 				/** Adds the entries of `raw`. Duplicates are reported only when `notify` is true; a refused entry always is. */
@@ -604,8 +662,8 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 					const messages = result.added.length > 0 ? [t("settings.exceptions.added", { count: result.added.length }), ...notes] : notes;
 					if (result.added.length > 0) {
 						draw();
-						save();
-						added?.(result.added);
+						if (hooks.added) hooks.added(result.added).catch(fail);
+						else save();
 					}
 					if (messages.length > 0) say(messages.join(" "));
 					return result;

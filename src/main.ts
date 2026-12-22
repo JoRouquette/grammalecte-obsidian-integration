@@ -7,6 +7,7 @@ import { closeIssueCard } from "./editor/card";
 import { createCheckerExtension } from "./editor/extension";
 import { ErrorsView, VIEW_TYPE_ERRORS } from "./panel/view";
 import { debounce } from "./debounce";
+import { wordKey } from "./dictionary/format";
 import { SharedDictionary } from "./dictionary/shared";
 import { resolveLocale, setLocale, t } from "./i18n";
 import {
@@ -305,10 +306,18 @@ export default class GrammalectePlugin extends Plugin {
 		await this.saveSettings(false);
 	}
 
-	/** Sends to the shared dictionary, while sharing is on, the words added in the settings. */
-	async shareWords(words: readonly string[]): Promise<void> {
-		if (!this.settings.sharedDictionary) return;
-		for (const word of words) await this.dictionary.tryAdd(word);
+	/**
+	 * Removes a word while sharing is on: from the note, from Obsidian and from the plugin's own list,
+	 * so that nothing brings it back. False when the note could not be written.
+	 */
+	async removeSharedWord(word: string): Promise<boolean> {
+		if (!(await this.dictionary.tryRemove(word))) return false;
+		const kept = this.settings.ignoredWords.filter((entry) => wordKey(entry) !== wordKey(word));
+		// In place: the settings tab holds the same list.
+		this.settings.ignoredWords.splice(0, this.settings.ignoredWords.length, ...kept);
+		await this.saveSettings(false);
+		this.refreshEditors.call();
+		return true;
 	}
 
 	async addIgnoredRule(ruleId: string): Promise<void> {
