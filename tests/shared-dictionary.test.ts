@@ -42,6 +42,7 @@ function fakeVault(initial: Record<string, string> = {}) {
 			return make(path);
 		}),
 		createFolder: vi.fn(async () => undefined),
+		getMarkdownFiles: vi.fn(() => [...files.keys()].map(make) as TFile[]),
 	};
 }
 
@@ -264,5 +265,68 @@ describe("adding a word from the editor", () => {
 		const { instance } = plugin(true, false);
 		await instance.addIgnoredWord("Velune");
 		expect(instance.settings.ignoredWords).toEqual(["Velune"]);
+	});
+});
+
+describe("lines of the note that are not words", () => {
+	it("skips comment blocks, code blocks and rules", () => {
+		const note = "%%\nprive\n%%\n<!--\ncache\n-->\n```\ncode\n```\n---\n* * *\nVelune %% prénom %%\n";
+		expect(dictionaryWords(note)).toEqual(["Velune"]);
+	});
+
+	it("reads what follows a comment mark that is never closed", () => {
+		expect(dictionaryWords("%%\nVelune\n")).toEqual(["Velune"]);
+	});
+
+	it("reads numbered items and tasks as their word", () => {
+		expect(dictionaryWords("1. Velune\n- [ ] Kraxis\n2) Zorgan\n")).toEqual(["Velune", "Kraxis", "Zorgan"]);
+	});
+
+	it("keeps the line endings of the note when appending", () => {
+		expect(appendWords("Velune\r\n", ["Kraxis"])).toBe("Velune\r\n- Kraxis\r\n");
+	});
+});
+
+describe("robustness of the shared dictionary", () => {
+	it("cleans a pasted list item before writing it in the note and in Obsidian", async () => {
+		const { dictionary, vault, speller } = setup();
+		expect(await dictionary.tryAdd("- Velune")).toBe(true);
+		expect(vault.files.get(PATH)).toBe("- Velune\n");
+		expect([...speller.words]).toEqual(["Velune"]);
+	});
+
+	it.each(["#tag", "%% x %%", "|a"])("refuses %s, which the note cannot hold", async (entry) => {
+		const { dictionary, vault, speller } = setup();
+		expect(await dictionary.tryAdd(entry)).toBe(false);
+		expect(vault.create).not.toHaveBeenCalled();
+		expect([...speller.words]).toEqual([]);
+	});
+
+	it("finds the note whatever the case of the chosen path", async () => {
+		const { dictionary, vault } = setup({ files: { "dictionnaire grammalecte.md": "Velune\n" } });
+		expect(await dictionary.noteWords()).toEqual(["Velune"]);
+		await dictionary.tryAdd("Kraxis");
+		expect(vault.create).not.toHaveBeenCalled();
+	});
+
+	it("does not send words to Obsidian while spelling is not checked", async () => {
+		provider.check.mockResolvedValue([]);
+		const { dictionary, settings, session } = setup({ files: { [PATH]: "Velune" } });
+		settings.checkSpelling = false;
+		await new Checker({ settings, dictionary } as never).check("Velune");
+		expect(session).not.toHaveBeenCalled();
+	});
+});
+
+describe("words added in the settings", () => {
+	it.each([
+		[true, 1],
+		[false, 0],
+	])("with sharing %s, reach the shared dictionary %i time", async (sharedDictionary, count) => {
+		const instance = new (GrammalectePlugin as unknown as new () => GrammalectePlugin)();
+		instance.settings = { ...createDefaultSettings(), sharedDictionary };
+		const tryAdd = vi.spyOn(instance.dictionary, "tryAdd").mockResolvedValue(true);
+		await instance.shareWords(["Velune"]);
+		expect(tryAdd).toHaveBeenCalledTimes(count);
 	});
 });
