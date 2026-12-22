@@ -1,3 +1,15 @@
+## [1.10.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.9.0...1.10.0) (2026-12-22)
+
+### Features
+
+* partager le dictionnaire personnel avec Obsidian ([5ca51ad](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/5ca51ad316c809540d965d430d86ff2af06724db))
+* retirer et copier les mots du dictionnaire partagé ([69eab17](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/69eab177f6deab3281bcc6c0dd4eb43543bf20f5))
+
+### Bug Fixes
+
+* fiabiliser la lecture et l'ajout du dictionnaire partagé ([26cfd96](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/26cfd963f59025363938eef58231b65caad83a39))
+* fiabiliser les retraits du dictionnaire partagé ([48ac778](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/48ac77831d89d5092e4769c995a102ab8ff918d8))
+
 ## [1.9.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.8.1...1.9.0) (2026-12-22)
 
 ### Features
