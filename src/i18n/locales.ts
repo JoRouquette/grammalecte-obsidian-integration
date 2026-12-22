@@ -174,6 +174,7 @@ export const en = {
 	},
 	dictionary: {
 		writeFailed: "The shared dictionary could not be written. The word is kept in the plugin's own list.",
+		notAWord: "Not a word for the dictionary: {value}",
 	},
 	settings: {
 		language: {
@@ -493,6 +494,7 @@ export const fr: Translations = {
 	},
 	dictionary: {
 		writeFailed: "Impossible d’écrire dans le dictionnaire partagé. Le mot est gardé dans la liste du plugin.",
+		notAWord: "Ce n’est pas un mot pour le dictionnaire" + NB + ": {value}",
 	},
 	settings: {
 		language: {

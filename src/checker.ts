@@ -112,7 +112,7 @@ export class Checker {
 			gcOptions: this.settings.gcOptions,
 		});
 		const ignoredWords = new Set(this.settings.ignoredWords.map(wordKey));
-		if (this.settings.sharedDictionary) {
+		if (this.settings.sharedDictionary && this.settings.checkSpelling) {
 			for (const key of await this.plugin.dictionary.keys()) ignoredWords.add(key);
 		}
 		const ignoredRules = new Set(this.settings.ignoredRules);

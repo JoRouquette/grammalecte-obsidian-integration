@@ -305,6 +305,12 @@ export default class GrammalectePlugin extends Plugin {
 		await this.saveSettings(false);
 	}
 
+	/** Sends to the shared dictionary, while sharing is on, the words added in the settings. */
+	async shareWords(words: readonly string[]): Promise<void> {
+		if (!this.settings.sharedDictionary) return;
+		for (const word of words) await this.dictionary.tryAdd(word);
+	}
+
 	async addIgnoredRule(ruleId: string): Promise<void> {
 		if (this.settings.ignoredRules.includes(ruleId)) return;
 		this.settings.ignoredRules.push(ruleId);

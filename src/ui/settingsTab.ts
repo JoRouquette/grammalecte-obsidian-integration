@@ -400,6 +400,8 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						t("settings.exceptions.dictionaryDesc"),
 						t("settings.exceptions.dictionaryPlaceholder"),
 						this.plugin.settings.ignoredWords,
+						{},
+						(entries) => void this.plugin.shareWords(entries),
 					),
 					this.listRow(
 						t("settings.exceptions.rules"),
@@ -475,11 +477,16 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 					setting.addText((text) => {
 						// Applied when the field is left, so a half-typed path never creates a note.
 						text.setValue(this.plugin.settings.sharedDictionaryPath);
-						text.inputEl.addEventListener("blur", () => {
+						const apply = (): void => {
 							const path = text.getValue().trim();
 							if (path === this.plugin.settings.sharedDictionaryPath) return;
 							this.plugin.settings.sharedDictionaryPath = path;
 							void this.plugin.saveSettings(false);
+						};
+						this.pendingAdds.set("shared-path", apply);
+						text.inputEl.addEventListener("blur", apply);
+						text.inputEl.addEventListener("keydown", (event) => {
+							if (event.key === "Enter" && !event.isComposing) apply();
 						});
 					}),
 			},
@@ -510,7 +517,14 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 	 * A list of exceptions: one line per entry with a button to remove it, and a field to add
 	 * entries (several at once when pasted, one per line or separated by commas).
 	 */
-	private listRow(name: string, desc: string, placeholder: string, values: string[], options: AddOptions = {}): Row {
+	private listRow(
+		name: string,
+		desc: string,
+		placeholder: string,
+		values: string[],
+		options: AddOptions = {},
+		added?: (entries: string[]) => void,
+	): Row {
 		return {
 			name,
 			desc,
@@ -591,6 +605,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 					if (result.added.length > 0) {
 						draw();
 						save();
+						added?.(result.added);
 					}
 					if (messages.length > 0) say(messages.join(" "));
 					return result;

@@ -1,7 +1,7 @@
 import { Notice, TFile, normalizePath, type App } from "obsidian";
 import { t } from "../i18n";
 import { DEFAULT_SETTINGS, type GrammalecteSettings } from "../settings";
-import { appendWords, dictionaryWords, wordKey } from "./format";
+import { appendWords, dictionaryWords, isEntry, lineWord, wordKey } from "./format";
 import { obsidianSpeller, type SpellerSession } from "./speller";
 
 export interface DictionaryHost {
@@ -32,9 +32,13 @@ export class SharedDictionary {
 		return dictionaryPath(this.host.settings.sharedDictionaryPath);
 	}
 
+	/** The note; a path written with another case still names it, as the file systems of desktops do. */
 	private noteFile(): TFile | null {
-		const file = this.host.app.vault.getAbstractFileByPath(this.path);
-		return file instanceof TFile ? file : null;
+		const { vault } = this.host.app;
+		const file = vault.getAbstractFileByPath(this.path);
+		if (file instanceof TFile) return file;
+		const path = this.path.toLowerCase();
+		return vault.getMarkdownFiles().find((candidate) => candidate.path.toLowerCase() === path) ?? null;
 	}
 
 	/** The words of the note, in its order. A note that does not exist holds none. */
@@ -72,7 +76,13 @@ export class SharedDictionary {
 	}
 
 	/** Writes the word in the note, then in Obsidian. False, with a notice, when the note cannot be written. */
-	async tryAdd(word: string): Promise<boolean> {
+	async tryAdd(typed: string): Promise<boolean> {
+		// What was typed or pasted may look like a line of the note: "- word".
+		const word = lineWord(typed).normalize("NFC");
+		if (!isEntry(word)) {
+			new Notice(`Grammalecte: ${t("dictionary.notAWord", { value: typed })}`, 8000);
+			return false;
+		}
 		try {
 			await this.write((content) => appendWords(content, [word]));
 		} catch (error) {
