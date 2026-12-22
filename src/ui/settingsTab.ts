@@ -389,6 +389,10 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				rows: this.bulkFamilyRows(),
 			},
 			{
+				heading: t("settings.shared.heading"),
+				rows: this.sharedDictionaryRows(),
+			},
+			{
 				heading: t("settings.exceptions.heading"),
 				rows: [
 					this.listRow(
@@ -445,6 +449,41 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 					}),
 				),
 		};
+	}
+
+	private sharedDictionaryRows(): Row[] {
+		const enabled = (): boolean => this.plugin.settings.sharedDictionary;
+		const unavailable = this.plugin.dictionary.obsidianAvailable ? "" : ` ${t("settings.shared.unavailable")}`;
+		return [
+			{
+				name: t("settings.shared.enable"),
+				desc: `${t("settings.shared.enableDesc")}${unavailable}`,
+				render: (setting) =>
+					setting.addToggle((toggle) =>
+						toggle.setValue(enabled()).onChange(async (value) => {
+							this.plugin.settings.sharedDictionary = value;
+							await this.plugin.saveSettings(false);
+							this.redraw();
+						}),
+					),
+			},
+			{
+				name: t("settings.shared.path"),
+				desc: t("settings.shared.pathDesc"),
+				visible: enabled,
+				render: (setting) =>
+					setting.addText((text) => {
+						// Applied when the field is left, so a half-typed path never creates a note.
+						text.setValue(this.plugin.settings.sharedDictionaryPath);
+						text.inputEl.addEventListener("blur", () => {
+							const path = text.getValue().trim();
+							if (path === this.plugin.settings.sharedDictionaryPath) return;
+							this.plugin.settings.sharedDictionaryPath = path;
+							void this.plugin.saveSettings(false);
+						});
+					}),
+			},
+		];
 	}
 
 	/** One toggle per rule family that the "fix typography" commands may correct. */

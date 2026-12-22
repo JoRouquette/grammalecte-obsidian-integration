@@ -60,6 +60,10 @@ export interface GrammalecteSettings {
 	ignoredRules: string[];
 	/** Words the user added to their personal dictionary. */
 	ignoredWords: string[];
+	/** Share a dictionary with Obsidian: a note of the vault, plus Obsidian's own words read live. */
+	sharedDictionary: boolean;
+	/** Path, in the vault, of the note that holds the shared dictionary. */
+	sharedDictionaryPath: string;
 	/** Regular expressions (JavaScript syntax): the text they match is never checked. */
 	ignoredPatterns: string[];
 	/** Max characters sent in a single check. */
@@ -100,6 +104,8 @@ export const DEFAULT_SETTINGS: GrammalecteSettings = {
 	gcOptions: {},
 	ignoredRules: [],
 	ignoredWords: [],
+	sharedDictionary: false,
+	sharedDictionaryPath: "Dictionnaire Grammalecte.md",
 	ignoredPatterns: [],
 	maxTextLength: 60000,
 	// Families with a single obvious correction: punctuation, spacing and apostrophes.
