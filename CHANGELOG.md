@@ -1,3 +1,16 @@
+## [1.9.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.8.1...1.9.0) (2026-12-22)
+
+### Features
+
+* ignorer les balises Templater à la vérification ([79531c8](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/79531c880ad9960f9266b8cea422e74270b14a47))
+* ignorer les commentaires, les noms de champs Dataview et les adresses web nues ([b263376](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/b263376c8d8bcce9d76904fae76fc2c7636e315d))
+* **panneau:** suggestion orthographique et type de regle dans le panneau ([e097f09](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/e097f09ddf85b8f6591ec8728bdcc3ecabb18c14))
+
+### Bug Fixes
+
+* **majuscule:** pas de majuscule demandee apres une zone masquee en debut de ligne ([4fdaf43](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/4fdaf435d123a3755ae2d774ec37b168c0f7aa41))
+* **templater:** ne pas ouvrir de balise a un <% cite dans du code ([3022e6a](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/3022e6a6efb859d6aead6290a12410fc0730c046))
+
 ## [1.8.1](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.8.0...1.8.1) (2026-12-19)
 
 ### Bug Fixes
