@@ -104,3 +104,110 @@ export function invisibleKind(text: string): InvisibleKind | null {
 export function showInvisibles(text: string): string {
 	return text.replace(/[\u00a0\u202f]/g, "␣");
 }
+
+/** The rule family of a grammar issue, when Grammalecte reports one; a spelling issue has none worth showing. */
+export function categoryOf(issue: Issue): string | undefined {
+	if (issue.kind !== "grammar") return undefined;
+	return issue.category === undefined || issue.category === "" ? undefined : issue.category;
+}
+
+/** How a word is looked up: composed form, like the card and the menu. */
+function lookupForm(word: string): string {
+	return word.normalize("NFC");
+}
+
+/**
+ * The words of the spelling entries that still need a suggestion: each once, in list order,
+ * without those whose issue already carries some.
+ */
+export function spellingWords(entries: readonly { issue: Issue }[]): string[] {
+	const words = new Set<string>();
+	for (const { issue } of entries) {
+		if (issue.kind !== "spelling" || issue.suggestions.length > 0 || issue.word === "") continue;
+		const word = lookupForm(issue.word);
+		// A long token (identifier, hash, address) is no word to look up and would slow the checker down.
+		if (word.length <= MAX_LOOKUP_LENGTH) words.add(word);
+	}
+	return [...words];
+}
+
+/** Longest word worth asking a suggestion for. */
+export const MAX_LOOKUP_LENGTH = 40;
+
+/** Requests running at once, and words remembered. */
+export const SUGGESTION_CONCURRENCY = 3;
+export const SUGGESTION_CACHE_SIZE = 500;
+
+/**
+ * First suggestions of spelling words, asked for on demand: the fault list comes without any.
+ * Each word is asked once (a failure or an empty answer is remembered too, so it is not asked
+ * again), at most `concurrency` requests run at the same time, and a newer `request` replaces the
+ * words that have not started yet, so a list that moved on does not keep the checker busy.
+ */
+export class SuggestionStore {
+	private readonly cache = new Map<string, string | undefined>();
+	/** Words in flight, with the generation that asked for them. */
+	private readonly running = new Map<string, number>();
+	/** Words of the latest request: never evicted, or a list longer than the cache would ask for ever. */
+	private wanted = new Set<string>();
+	private queue: string[] = [];
+	private active = 0;
+	/** Raised by `clear`, so an answer that comes back after it is not kept. */
+	private generation = 0;
+
+	constructor(
+		private readonly load: (word: string) => Promise<string[]>,
+		private readonly onChange: () => void,
+		private readonly concurrency = SUGGESTION_CONCURRENCY,
+		private readonly maxCached = SUGGESTION_CACHE_SIZE,
+	) {}
+
+	/** The first suggestion known for `word`, if any. */
+	first(word: string): string | undefined {
+		return this.cache.get(lookupForm(word));
+	}
+
+	request(words: Iterable<string>): void {
+		const forms = [...new Set([...words].map(lookupForm))];
+		this.wanted = new Set(forms);
+		this.queue = forms.filter((word) => !this.cache.has(word) && this.running.get(word) !== this.generation);
+		this.pump();
+	}
+
+	clear(): void {
+		this.generation++;
+		this.cache.clear();
+		this.wanted = new Set();
+		this.queue = [];
+	}
+
+	private pump(): void {
+		while (this.active < this.concurrency) {
+			const word = this.queue.shift();
+			if (word === undefined) return;
+			this.active++;
+			this.running.set(word, this.generation);
+			void this.run(word, this.generation);
+		}
+	}
+
+	private async run(word: string, generation: number): Promise<void> {
+		let first: string | undefined;
+		try {
+			first = (await this.load(word)).find((suggestion) => suggestion !== "" && suggestion !== word);
+		} catch {
+			first = undefined;
+		}
+		if (this.running.get(word) === generation) this.running.delete(word);
+		this.active--;
+		if (generation === this.generation) {
+			this.cache.set(word, first);
+			for (const key of this.cache.keys()) {
+				if (this.cache.size <= this.maxCached) break;
+				if (!this.wanted.has(key)) this.cache.delete(key);
+			}
+			if (first !== undefined) this.onChange();
+		}
+		this.pump();
+	}
+}

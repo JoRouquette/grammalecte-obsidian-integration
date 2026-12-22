@@ -372,6 +372,14 @@ body.grammalecte-spelling-solid .grammalecte-issue-spelling {
 	font-weight: var(--font-semibold);
 }
 
+.grammalecte-panel-category {
+	margin-right: auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
 .grammalecte-panel-excerpt {
 	font-family: var(--font-monospace);
 	font-size: var(--font-ui-smaller);
