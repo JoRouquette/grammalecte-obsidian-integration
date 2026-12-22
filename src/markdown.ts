@@ -220,14 +220,22 @@ export function blankMatches(masked: string, original: string, pattern: RegExp):
  * with `%>`. A `<%` with no closing `%>` is left alone, so a stray `<%` cannot blank the rest of
  * the note. The scan is linear: once no `%>` is left, no later `<%` can be closed either.
  * Offsets do not move.
+ *
+ * `quoted` is `original` with the code blanked (same length): a `<%` that is blank there is only
+ * quoted in code and opens nothing. The tag still ends at the first `%>` of `original`, as in
+ * Templater, whatever the code around it.
  */
-export function blankTemplater(masked: string, original: string): string {
+export function blankTemplater(masked: string, original: string, quoted: string = original): string {
 	const parts: string[] = [];
 	let cursor = 0;
 	let from = 0;
 	for (;;) {
 		const start = original.indexOf("<%", from);
 		if (start === -1) break;
+		if (quoted.charAt(start) !== "<") {
+			from = start + 2;
+			continue;
+		}
 		const close = original.indexOf("%>", start + 2);
 		if (close === -1) break;
 		const end = close + 2;
@@ -297,6 +305,15 @@ function blankComments(masked: string, original: string): string {
 	return parts.join("");
 }
 
+/**
+ * `text` with fenced code and inline code blanked: where a `<%` is only quoted, not a Templater tag.
+ * The frontmatter, the maths and the indented code stay as they are: a tag may stand in the
+ * frontmatter, hold a `$`, or span indented lines.
+ */
+function withoutCodeSpans(text: string): string {
+	return blankFencedCode(text).replace(/`[^`\n]+`/g, blank);
+}
+
 /** `text` with the frontmatter, fenced and indented code, inline code and maths blanked: where a comment mark means nothing. */
 function withoutCode(text: string): string {
 	const scan = blankIndentedCode(blankFencedCode(text.replace(FRONTMATTER, blank)));
@@ -359,7 +376,8 @@ export interface MaskOptions {
  */
 export function maskText(text: string, options: MaskOptions): string {
 	let masked = options.markdown ? maskMarkdown(text, { linkNames: options.linkNames === true }) : text;
-	if (options.templater) masked = blankTemplater(masked, text);
+	// With Markdown masking on, code is not read: a `<%` quoted there is no tag. With it off, code is checked like prose, so a tag stays a tag everywhere (a template file is run as a whole).
+	if (options.templater) masked = blankTemplater(masked, text, options.markdown ? withoutCodeSpans(text) : text);
 	if (options.comments) {
 		masked = blankComments(masked, withoutCode(text));
 	}
