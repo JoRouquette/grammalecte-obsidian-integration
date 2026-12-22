@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isListItemCapital, isMaskArtifact } from "../src/issueFilters";
+import { followsMaskedZone, isListItemCapital, isMaskArtifact } from "../src/issueFilters";
 import { maskText } from "../src/markdown";
 
 const CAPITAL = "majuscule_début_paragraphe";
@@ -89,5 +89,43 @@ describe("isListItemCapital", () => {
 
 	it("only concerns the capital letter rule", () => {
 		expect(at("- arcanique", "arcanique", "autre_regle")).toBe(false);
+	});
+});
+
+describe("followsMaskedZone", () => {
+	const zones = (text: string) =>
+		maskText(text, { markdown: false, phonetics: false, templater: true, inlineFields: true, urls: true, patterns: [] });
+	const at = (text: string, word: string) => ({ from: text.indexOf(word), ruleId: CAPITAL });
+
+	it.each([
+		["- statut:: en cours", "en"],
+		["statut:: en cours", "en"],
+		["<% tp.file.title %> le texte", "le"],
+		["- https://exemple.fr le texte", "le"],
+		["- [lieu:: ici] et la suite", "ici"],
+		["Texte.\n<%\n x\n%> le mot", "le mot"],
+	])("is true for %s", (text, word) => {
+		expect(followsMaskedZone(text, zones(text), at(text, word))).toBe(true);
+	});
+
+	it.each([
+		["- le texte", "le"],
+		["le texte", "le"],
+		["**le** texte", "le"],
+		["Une phrase. le texte", "le"],
+		["%% note %% le texte", "le"],
+		["le texte <% x %> la suite", "le"],
+	])("is false for %s", (text, word) => {
+		expect(followsMaskedZone(text, zones(text), at(text, word))).toBe(false);
+	});
+
+	it("ignores a rule that is not about a capital letter", () => {
+		const text = "statut:: en cours";
+		expect(followsMaskedZone(text, zones(text), { from: text.indexOf("en"), ruleId: "esp_milieu_ligne" })).toBe(false);
+	});
+
+	it("only looks at the line of the issue", () => {
+		const text = "statut:: ok\nle texte";
+		expect(followsMaskedZone(text, zones(text), at(text, "le texte"))).toBe(false);
 	});
 });
