@@ -171,6 +171,13 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		row.render(setting);
 	}
 
+	/** Drops what an earlier rendering of a row added: Obsidian 1.13 renders a row again on the same element. */
+	private dropAdded(parent: HTMLElement, ...classes: string[]): void {
+		for (const child of Array.from(parent.children)) {
+			if (classes.some((name) => child.classList.contains(name))) child.remove();
+		}
+	}
+
 	private resetState(): void {
 		this.pendingCommits.clear();
 		this.urlNotes.clear();
@@ -568,6 +575,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 			desc,
 			render: (setting) => {
 				setting.settingEl.addClass("grammalecte-list-setting");
+				this.dropAdded(setting.settingEl, "grammalecte-list", "grammalecte-announce");
 				const list = setting.settingEl.createDiv({
 					cls: "grammalecte-list",
 					attr: { role: "list", "aria-label": name },
@@ -753,6 +761,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 					}
 				};
 				// Created once, empty, so a screen reader announces the text put in it later.
+				this.dropAdded(setting.infoEl, "grammalecte-server-status");
 				const statusEl = setting.infoEl.createDiv({
 					cls: "grammalecte-server-status",
 					attr: { role: "status", "aria-live": "polite" },
