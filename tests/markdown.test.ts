@@ -299,6 +299,201 @@ describe("maskText with Templater tags", () => {
 	});
 });
 
+describe("maskText with comments", () => {
+	const on = { markdown: false, phonetics: false, comments: true, patterns: [] as RegExp[] };
+
+	it("blanks an Obsidian comment on one line and keeps every offset", () => {
+		const source = "Avant %%note privée%% après.";
+		const masked = maskText(source, on);
+		expect(masked).toHaveLength(source.length);
+		expect(masked).toBe("Avant " + " ".repeat("%%note privée%%".length) + " après.");
+	});
+
+	it("blanks an Obsidian comment on several lines and keeps the line breaks", () => {
+		const source = "Début\n%%\nune note\nsur trois lignes\n%%\nFin";
+		const masked = maskText(source, on);
+		expect(masked).toHaveLength(source.length);
+		expect(masked.split("\n")).toHaveLength(source.split("\n").length);
+		expect(masked).not.toContain("note");
+		expect(masked.endsWith("\nFin")).toBe(true);
+	});
+
+	it("blanks an HTML comment on several lines, with Markdown masking on too", () => {
+		const source = "Début\n<!--\nun commentaire\nmulti-lignes\n-->\nFin";
+		const masked = maskText(source, { ...on, markdown: true });
+		expect(masked).toHaveLength(source.length);
+		expect(masked).not.toContain("commentaire");
+		expect(masked.split("\n")).toHaveLength(source.split("\n").length);
+	});
+
+	it("blanks every comment, not only the first", () => {
+		expect(maskText("%% a %% et <!-- b --> et %% c %%", on).replace(/\s+/g, " ").trim()).toBe("et et");
+	});
+
+	it("leaves an unclosed comment alone", () => {
+		const unclosedObsidian = "Un %% jamais fermé et du texte après.";
+		const unclosedHtml = "Un <!-- jamais fermé et du texte après.";
+		expect(maskText(unclosedObsidian, on)).toBe(unclosedObsidian);
+		expect(maskText(unclosedHtml, on)).toBe(unclosedHtml);
+	});
+
+	it("stays fast on a long text full of unclosed comments", () => {
+		const source = "<!-- mot ".repeat(20000);
+		const start = Date.now();
+		expect(maskText(source, on)).toBe(source);
+		expect(Date.now() - start).toBeLessThan(1000);
+	});
+
+	it("does not take a %% inside a code block for a comment mark", () => {
+		const source = "Texte un.\n\n```\nprintf(\"100%%\");\n```\n\nTexte deux %%note%% fin.";
+		const masked = maskText(source, on);
+		expect(masked).toContain("Texte un.");
+		expect(masked).toContain("Texte deux ");
+		expect(masked).not.toContain("note");
+		expect(masked).toHaveLength(source.length);
+	});
+
+	it("does not pair a %% inside an HTML comment with a later one", () => {
+		const source = "<!-- a %% --> Texte visible %% b %% fin.";
+		const masked = maskText(source, on);
+		expect(masked).toContain("Texte visible");
+		expect(masked).not.toContain(" b ");
+	});
+
+	it("does not pair a <!-- inside an Obsidian comment with a later -->", () => {
+		const source = "%% a <!-- %% Texte visible --> fin.";
+		const masked = maskText(source, on);
+		expect(masked).toContain("Texte visible");
+	});
+
+	it("keeps CRLF line ends in a multi-line comment", () => {
+		const source = "Avant\r\n%%\r\nnote\r\n%%\r\nAprès";
+		const masked = maskText(source, on);
+		expect(masked).toHaveLength(source.length);
+		expect(masked.split("\r\n")).toHaveLength(source.split("\r\n").length);
+		expect(masked).not.toContain("note");
+	});
+
+	it("leaves comments when the option is off or missing", () => {
+		const source = "Avant %%note%% après.";
+		expect(maskText(source, { ...on, comments: false })).toBe(source);
+		expect(maskText(source, { markdown: false, phonetics: false, patterns: [] })).toBe(source);
+	});
+});
+
+describe("maskText with inline fields", () => {
+	const on = { markdown: false, phonetics: false, inlineFields: true, patterns: [] as RegExp[] };
+
+	it("blanks the key and the separator of a field at the start of a line, keeps the value", () => {
+		const source = "statut:: en cours de rédaction";
+		const masked = maskText(source, on);
+		expect(masked).toHaveLength(source.length);
+		expect(masked).toBe(" ".repeat("statut::".length) + " en cours de rédaction");
+	});
+
+	it("blanks the key of a field in a list item and in a bracket or parenthesis form", () => {
+		expect(maskText("- auteur:: Jean", on)).toBe("- " + " ".repeat("auteur::".length) + " Jean");
+		expect(maskText("Voir [humeur:: bonne] ici", on)).toBe("Voir " + " ".repeat("[humeur::".length) + " bonne] ici");
+		expect(maskText("Voir (humeur:: bonne) ici", on)).toBe("Voir " + " ".repeat("(humeur::".length) + " bonne) ici");
+	});
+
+	it("accepts a key with spaces, accents and digits", () => {
+		expect(maskText("Date de début 2:: lundi", on).trim()).toBe("lundi");
+	});
+
+	it("leaves ordinary text alone", () => {
+		for (const source of [
+			"On écrit std::vector en C++.",
+			"Une phrase, avec:: deux points collés ? Oui.",
+			"Une phrase. Milieu de ligne mot:: valeur.",
+			"Texte sans rien de spécial.",
+		]) {
+			expect(maskText(source, on)).toBe(source);
+		}
+	});
+
+	it("blanks several fields on a line, a numbered list item, a tab indent and CRLF line ends", () => {
+		expect(maskText("[a:: 1] et [b:: 2]", on)).toBe(" ".repeat("[a::".length) + " 1] et " + " ".repeat("[b::".length) + " 2]");
+		expect(maskText("1. clé:: v", on)).toBe("1. " + " ".repeat("clé::".length) + " v");
+		expect(maskText("\tclé:: v", on)).toBe("\t" + " ".repeat("clé::".length) + " v");
+		const crlf = "a\r\nclé:: v\r\nb";
+		expect(maskText(crlf, on)).toBe("a\r\n" + " ".repeat("clé::".length) + " v\r\nb");
+	});
+
+	it("keeps the offsets when the masked text holds the key of a field next to another family", () => {
+		const source = "statut:: voir https://x.fr/a_b %%note%% fin";
+		const masked = maskText(source, { ...on, urls: true, comments: true });
+		expect(masked).toHaveLength(source.length);
+		expect(masked).toBe(" ".repeat("statut::".length) + " voir " + " ".repeat("https://x.fr/a_b".length) + " " + " ".repeat("%%note%%".length) + " fin");
+	});
+
+	it("stays fast on a very long line of key characters with no separator", () => {
+		const source = "a ".repeat(100000);
+		const start = Date.now();
+		expect(maskText(source, on)).toBe(source);
+		expect(Date.now() - start).toBeLessThan(1000);
+	});
+
+	it("leaves fields when the option is off or missing", () => {
+		const source = "statut:: en cours";
+		expect(maskText(source, { ...on, inlineFields: false })).toBe(source);
+		expect(maskText(source, { markdown: false, phonetics: false, patterns: [] })).toBe(source);
+	});
+});
+
+describe("maskText with bare URLs", () => {
+	const on = { markdown: false, phonetics: false, urls: true, patterns: [] as RegExp[] };
+
+	it("blanks a bare URL that holds underscores, with Markdown masking on too", () => {
+		const source = "Voir https://exemple.fr/a_b_c/page ici.";
+		const masked = maskText(source, { ...on, markdown: true });
+		expect(masked).toBe("Voir " + " ".repeat("https://exemple.fr/a_b_c/page".length) + " ici.");
+	});
+
+	it("keeps the final punctuation of a sentence out of the URL", () => {
+		expect(maskText("Voir http://exemple.fr/x.", on)).toBe("Voir " + " ".repeat("http://exemple.fr/x".length) + ".");
+		expect(maskText("(voir https://exemple.fr/x), puis", on)).toBe(
+			"(voir " + " ".repeat("https://exemple.fr/x".length) + "), puis",
+		);
+	});
+
+	it("blanks every URL of a note and keeps the offsets", () => {
+		const source = "a https://x.fr/1 b http://y.fr/2 c";
+		const masked = maskText(source, on);
+		expect(masked).toHaveLength(source.length);
+		expect(masked.replace(/\s+/g, " ")).toBe("a b c");
+	});
+
+	it("leaves ordinary text alone", () => {
+		const source = "Le protocole https se lit à voix haute : http, puis deux points.";
+		expect(maskText(source, on)).toBe(source);
+	});
+
+	it("recognises an upper-case scheme and keeps a closing quote out of the URL", () => {
+		expect(maskText("HTTPS://X.FR/A fin", on)).toBe(" ".repeat("HTTPS://X.FR/A".length) + " fin");
+		expect(maskText("«https://x.fr/a» fin", on)).toBe("«" + " ".repeat("https://x.fr/a".length) + "» fin");
+	});
+
+	it("leaves the closing parenthesis of a wiki address visible", () => {
+		const masked = maskText("Voir https://fr.wikipedia.org/wiki/Python_(langage) ici", on);
+		expect(masked).toContain(") ici");
+		expect(masked).not.toContain("wikipedia");
+	});
+
+	it("stays fast on a long text of repeated scheme prefixes", () => {
+		const source = "http://.".repeat(50000);
+		const start = Date.now();
+		maskText(source, on);
+		expect(Date.now() - start).toBeLessThan(1000);
+	});
+
+	it("leaves URLs when the option is off or missing", () => {
+		const source = "Voir https://exemple.fr/x ici.";
+		expect(maskText(source, { ...on, urls: false })).toBe(source);
+		expect(maskText(source, { markdown: false, phonetics: false, patterns: [] })).toBe(source);
+	});
+});
+
 describe("maskText", () => {
 	const none = { markdown: false, phonetics: true, patterns: [] as RegExp[] };
 
