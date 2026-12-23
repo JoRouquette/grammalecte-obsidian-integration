@@ -1,3 +1,9 @@
+## [1.11.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.10.1...1.11.0) (2026-12-23)
+
+### Features
+
+* keep the personal dictionary in the plugin folder ([10f784c](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/10f784c1794a36492ed219afb20cd211de69816e))
+
 ## [1.10.1](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.10.0...1.10.1) (2026-12-22)
 
 ### Bug Fixes
