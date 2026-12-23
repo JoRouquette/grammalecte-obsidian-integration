@@ -1,3 +1,9 @@
+## [1.12.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.11.0...1.12.0) (2026-12-23)
+
+### Features
+
+* type the words of the personal dictionary ([b1a9003](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/b1a90030b51fe113d9e89327b93ab352c4726778))
+
 ## [1.11.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.10.1...1.11.0) (2026-12-23)
 
 ### Features
