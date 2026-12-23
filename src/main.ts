@@ -7,8 +7,7 @@ import { closeIssueCard } from "./editor/card";
 import { createCheckerExtension } from "./editor/extension";
 import { ErrorsView, VIEW_TYPE_ERRORS } from "./panel/view";
 import { debounce } from "./debounce";
-import { wordKey } from "./dictionary/format";
-import { SharedDictionary } from "./dictionary/shared";
+import { PersonalDictionary } from "./dictionary/store";
 import { resolveLocale, setLocale, t } from "./i18n";
 import {
 	UNDERLINE_STYLES,
@@ -26,7 +25,7 @@ const REFRESH_DELAY_MS = 400;
 export default class GrammalectePlugin extends Plugin {
 	settings: GrammalecteSettings = createDefaultSettings();
 	checker!: Checker;
-	readonly dictionary: SharedDictionary = new SharedDictionary(this);
+	readonly dictionary: PersonalDictionary = new PersonalDictionary(this);
 	private readonly refreshEditors = debounce(() => this.refreshOpenEditors(), REFRESH_DELAY_MS);
 	private statusBar: HTMLElement | null = null;
 	private readonly issueListeners = new Set<(view: EditorView | null) => void>();
@@ -81,6 +80,7 @@ export default class GrammalectePlugin extends Plugin {
 			this.app.workspace.on("file-open", () => this.notifyIssuesChanged(null)),
 		);
 		this.app.workspace.onLayoutReady(() => {
+			void this.dictionary.ensure();
 			this.lastMarkdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
 			this.notifyIssuesChanged(null);
 		});
@@ -296,28 +296,12 @@ export default class GrammalectePlugin extends Plugin {
 	}
 
 	async addIgnoredWord(word: string): Promise<void> {
-		// When the shared note cannot be written, the word is kept in the plugin's own list.
-		if (this.settings.sharedDictionary && (await this.dictionary.tryAdd(word))) {
-			this.refreshEditors.call();
-			return;
-		}
-		if (this.settings.ignoredWords.includes(word)) return;
-		this.settings.ignoredWords.push(word);
-		await this.saveSettings(false);
+		if (await this.dictionary.tryAdd(word)) this.dictionaryChanged();
 	}
 
-	/**
-	 * Removes a word while sharing is on: from the note, from Obsidian and from the plugin's own list,
-	 * so that nothing brings it back. False when the note could not be written.
-	 */
-	async removeSharedWord(word: string): Promise<boolean> {
-		if (!(await this.dictionary.tryRemove(word))) return false;
-		const kept = this.settings.ignoredWords.filter((entry) => wordKey(entry) !== wordKey(word));
-		// In place: the settings tab holds the same list.
-		this.settings.ignoredWords.splice(0, this.settings.ignoredWords.length, ...kept);
-		await this.saveSettings(false);
+	/** Checks the open notes again once the personal dictionary holds other words. */
+	dictionaryChanged(): void {
 		this.refreshEditors.call();
-		return true;
 	}
 
 	async addIgnoredRule(ruleId: string): Promise<void> {

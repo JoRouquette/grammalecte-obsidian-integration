@@ -23,7 +23,7 @@ import {
 } from "../settings";
 import { checkServerUrl } from "../url";
 import { isValidPattern } from "../markdown";
-import { dictionaryHooks, type DictionaryList, type ListHooks } from "./dictionaryHooks";
+import { dictionaryHooks, type ListHooks } from "./dictionaryHooks";
 import { addEntries, removeEntry, sortedEntries, type AddOptions, type AddResult } from "./listEdit";
 import { engineStatus, installEngine, removeEngine } from "../engine/installer";
 
@@ -78,8 +78,8 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 	private generation = 0;
 	/** Entries typed in a list field and not added yet; they are added when the tab closes. */
 	private pendingAdds = new Map<string, () => void>();
-	/** Reads again one of the two lists of words, without redrawing the tab: the focus stays. */
-	private reloadLists = new Map<DictionaryList, () => void>();
+	/** Reads the dictionary list again, once it is shown. */
+	private reloadDictionary: (() => void) | null = null;
 	/** Counts the edits of each server URL, so a test started before an edit does not report. */
 	private testSeq = new Map<ServerKey, number>();
 
@@ -182,7 +182,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		this.pendingCommits.clear();
 		this.urlNotes.clear();
 		this.pendingAdds.clear();
-		this.reloadLists.clear();
+		this.reloadDictionary = null;
 	}
 
 	/** Adds what was typed in the list fields and not added yet, so a redraw of the tab does not lose it. */
@@ -400,20 +400,12 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				rows: this.bulkFamilyRows(),
 			},
 			{
-				heading: t("settings.shared.heading"),
-				rows: this.sharedDictionaryRows(),
+				heading: t("settings.dictionary.heading"),
+				rows: this.dictionaryRows(),
 			},
 			{
 				heading: t("settings.exceptions.heading"),
 				rows: [
-					this.listRow(
-						t("settings.exceptions.dictionary"),
-						t("settings.exceptions.dictionaryDesc"),
-						t("settings.exceptions.dictionaryPlaceholder"),
-						this.plugin.settings.ignoredWords,
-						{},
-						this.listHooks().own,
-					),
 					this.listRow(
 						t("settings.exceptions.rules"),
 						t("settings.exceptions.rulesDesc"),
@@ -464,78 +456,30 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 		};
 	}
 
-	private sharedDictionaryRows(): Row[] {
-		const enabled = (): boolean => this.plugin.settings.sharedDictionary;
-		const unavailable = this.plugin.dictionary.obsidianAvailable ? "" : ` ${t("settings.shared.unavailable")}`;
+	/** One list, kept in the dictionary file, and the sharing with Obsidian where it can be reached. */
+	private dictionaryRows(): Row[] {
 		return [
+			this.listRow(
+				t("settings.dictionary.words"),
+				t("settings.dictionary.wordsDesc"),
+				t("settings.dictionary.placeholder"),
+				[],
+				{},
+				dictionaryHooks(this.plugin, () => this.reloadDictionary?.()),
+			),
 			{
-				name: t("settings.shared.enable"),
-				desc: `${t("settings.shared.enableDesc")}${unavailable}`,
+				name: t("settings.dictionary.share"),
+				desc: t("settings.dictionary.shareDesc"),
+				visible: () => this.plugin.dictionary.obsidianAvailable,
 				render: (setting) =>
 					setting.addToggle((toggle) =>
-						toggle.setValue(enabled()).onChange(async (value) => {
+						toggle.setValue(this.plugin.settings.sharedDictionary).onChange(async (value) => {
 							this.plugin.settings.sharedDictionary = value;
 							await this.plugin.saveSettings(false);
-							this.redraw();
-						}),
-					),
-			},
-			{
-				name: t("settings.shared.path"),
-				desc: t("settings.shared.pathDesc"),
-				visible: enabled,
-				render: (setting) =>
-					setting.addText((text) => {
-						// Applied when the field is left, so a half-typed path never creates a note.
-						text.setValue(this.plugin.settings.sharedDictionaryPath);
-						const apply = (): void => {
-							const path = text.getValue().trim();
-							if (path === this.plugin.settings.sharedDictionaryPath) return;
-							this.plugin.settings.sharedDictionaryPath = path;
-							void this.plugin.saveSettings(false).then(() => this.reloadLists.get("words")?.());
-						};
-						this.pendingAdds.set("shared-path", apply);
-						text.inputEl.addEventListener("blur", apply);
-						text.inputEl.addEventListener("keydown", (event) => {
-							if (event.key === "Enter" && !event.isComposing) apply();
-						});
-					}),
-			},
-			{
-				...this.listRow(
-					t("settings.shared.words"),
-					t("settings.shared.wordsDesc"),
-					t("settings.exceptions.dictionaryPlaceholder"),
-					[],
-					{},
-					this.listHooks().words,
-				),
-				visible: enabled,
-			},
-			{
-				name: t("settings.shared.import"),
-				desc: t("settings.shared.importDesc"),
-				visible: enabled,
-				render: (setting) =>
-					setting.addButton((button) =>
-						button.setButtonText(t("settings.shared.importButton")).onClick(() => {
-							this.importWords().catch((error: unknown) => console.error("Grammalecte:", error));
 						}),
 					),
 			},
 		];
-	}
-
-	private listHooks(): { own: ListHooks; words: ListHooks } {
-		return dictionaryHooks(this.plugin, (list) => this.reloadLists.get(list)?.());
-	}
-
-	/** Copies the plugin's words into the note, then shows them in the list of the note's words. */
-	private async importWords(): Promise<void> {
-		const count = await this.plugin.dictionary.tryImport(this.plugin.settings.ignoredWords);
-		if (count === null) return;
-		new Notice(`Grammalecte: ${t("settings.shared.imported", { count })}`);
-		this.reloadLists.get("words")?.();
 	}
 
 	/** One toggle per rule family that the "fix typography" commands may correct. */
@@ -651,7 +595,7 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						draw();
 					}, fail);
 				};
-				if (hooks.id) this.reloadLists.set(hooks.id, reload);
+				if (hooks.load) this.reloadDictionary = reload;
 				draw();
 				if (hooks.load) reload();
 

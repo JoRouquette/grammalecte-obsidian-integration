@@ -186,8 +186,8 @@ Nothing is hard-coded. The *Bulk fixes* settings decide what is corrected:
 | **Read link names in their sentence** | Read a wikilink without an alias as its name, so the sentence stays correct for Grammalecte. On by default |
 | **No capital letter at the start of a list item** | Do not ask for a capital letter on the first word of a list item. On by default |
 | **Maximum note length** | Characters checked in one pass; longer notes are checked up to this limit and the status bar says `partial` |
-| **Personal dictionary** | Words never reported as misspelled: a list with a button to remove each word, and a field to add some (several at once when pasted, one per line or separated by commas) |
-| **Share the dictionary with Obsidian** | Off by default. Also accepts the words of Obsidian's dictionary and of a note of the vault, see [Shared dictionary](#shared-dictionary) |
+| **Personal dictionary** | Words never reported as misspelled: a list with a button to remove each word, and a field to add some (several at once when pasted) |
+| **Share with Obsidian's spellchecker** | Desktop only, off by default, see [Personal dictionary](#personal-dictionary) |
 | **Ignored rules** | Grammalecte rule ids never reported, edited the same way |
 | **Ignored patterns** | Regular expressions (JavaScript syntax), one per line: the text they match is never checked |
 | **Correction display** | What opens when you click an issue: the correction card (default) or Obsidian's native menu |
@@ -200,24 +200,17 @@ Nothing is hard-coded. The *Bulk fixes* settings decide what is corrected:
 Rule ids look like `g3__conf_marre_mare__b2_a1_1`; the *Ignore this rule* menu
 entry fills this list for you.
 
-### Shared dictionary
+### Personal dictionary
 
-With *Share the dictionary with Obsidian* on, spelling accepts the words of a note of the vault
-(`Dictionnaire Grammalecte.md` by default, one word per line), of Obsidian's own dictionary and of
-the plugin's list. The note is the reference and syncs with the vault.
+Accepted words are kept in `dictionnaire.json`, in the plugin folder, which the plugin creates at
+startup (or on the first addition when there is nothing to take over). It takes over the words of earlier versions (the plugin's list and, if sharing was on, the
+dictionary note, which is left in place). The file follows your devices only if your sync includes
+the whole plugin folder (Obsidian Sync probably does not), and **uninstalling the plugin deletes it**. A file that cannot be read is
+reported and never overwritten.
 
-- Adding a word writes it in the note and in Obsidian. Words added from Obsidian's menu are
-  accepted but not copied into the note; words of the note are added to Obsidian at the next check.
-- Removing a word in the plugin's settings removes it from all three. A word deleted by hand in the
-  note, or removed in Obsidian's settings, can come back from the other source.
-- A button copies the plugin's list into the note. The list is kept, and works alone when the
-  setting is off.
-- No dictionary word is sent to a server on top of the text being checked. Obsidian's dictionary is
-  shared by all your vaults (on Windows and macOS it is the system's), so words of the note become
-  visible there.
-- On mobile Obsidian's dictionary cannot be reached: only the note and the plugin's list are used,
-  and a word removed there stays in the desktop's Obsidian dictionary. On desktop the access relies
-  on an Electron interface that Obsidian does not guarantee.
+With *Share with Obsidian's spellchecker* on (desktop only), spelling also accepts the words of
+Obsidian's dictionary, without listing them, and a word added or removed in the plugin is added or
+removed there too.
 
 ### Underline shape and colours
 
