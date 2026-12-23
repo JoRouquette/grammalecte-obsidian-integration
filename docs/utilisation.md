@@ -205,6 +205,8 @@ Un mot accepté n'est plus signalé, mais Grammalecte ne sait pas comment l'acco
 
 Les formes régulières sont proposées et se corrigent avant d'enregistrer.
 
+Deux cases évitent de saisir deux fois la même forme. **Same form in the plural** (noms, sauf ceux toujours au pluriel, et adjectifs) masque les champs du pluriel. **Same form in the feminine** (adjectifs, noms à deux genres, « nom et adjectif ») masque ceux du féminin. Elles sont cochées d'avance quand les formes sont identiques.
+
 - **Plusieurs appareils** : mettez le plugin à jour partout. Une version plus ancienne ne reconnaît pas un type récent ni les formes saisies avec lui.
 - **Moteur intégré seulement.** Avec un serveur, les types n'ont aucun effet sur la grammaire ; les formes saisies restent acceptées à l'orthographe.
 - **Réinstallez le moteur** s'il a été installé par une version précédente : il lui manque le compilateur de dictionnaire.

@@ -184,6 +184,10 @@ export const en = {
 		skip: "Skip",
 		serverOnly: "Types only change grammar checking with the built-in engine, not with a server.",
 		reinstall: "Install the engine again from the settings for types to take effect.",
+		invariable: {
+			number: "Same form in the plural",
+			gender: "Same form in the feminine",
+		},
 		types: {
 			"nom-m": "Masculine noun",
 			"nom-f": "Feminine noun",
@@ -551,6 +555,10 @@ export const fr: Translations = {
 		skip: "Passer",
 		serverOnly: "Les types n’agissent sur la grammaire qu’avec le moteur intégré, pas avec un serveur.",
 		reinstall: "Réinstallez le moteur depuis les réglages pour que les types agissent.",
+		invariable: {
+			number: "Invariable en nombre",
+			gender: "Invariable en genre",
+		},
 		types: {
 			"nom-m": "Nom masculin",
 			"nom-f": "Nom féminin",

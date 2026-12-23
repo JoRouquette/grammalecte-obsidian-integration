@@ -83,6 +83,61 @@ export function formSlots(type: WordType): FormSlot[] {
 	return [...(type === "verbe" ? VERB : (SLOTS[type] ?? []))];
 }
 
+export interface Invariable {
+	number: boolean;
+	gender: boolean;
+}
+
+/** Each pair is a slot and the one it copies when the word does not vary. */
+const PLURALS: [FormSlot, FormSlot][] = [
+	["p", "s"],
+	["mp", "ms"],
+	["fp", "fs"],
+];
+const FEMININES: [FormSlot, FormSlot][] = [
+	["fs", "ms"],
+	["fp", "mp"],
+];
+
+function pairsOf(type: WordType, pairs: [FormSlot, FormSlot][]): [FormSlot, FormSlot][] {
+	const slots = formSlots(type);
+	return pairs.filter(([varied, base]) => slots.includes(varied) && slots.includes(base));
+}
+
+/** The pairs a box stands for: the slot it hides and the one that slot then copies. */
+export function copiedSlots(type: WordType, what: keyof Invariable): [FormSlot, FormSlot][] {
+	return pairsOf(type, what === "number" ? PLURALS : FEMININES);
+}
+
+/** What a word of this type can be declared not to vary in. */
+export function invariableOptions(type: WordType): Invariable {
+	return { number: pairsOf(type, PLURALS).length > 0, gender: pairsOf(type, FEMININES).length > 0 };
+}
+
+/** What the forms show not to vary: every pair of the type is filled with the same spelling. */
+export function invariableForms(type: WordType, forms: Forms): Invariable {
+	const same = (pairs: [FormSlot, FormSlot][]): boolean => pairs.length > 0 && pairs.every(([varied, base]) => !!forms[base] && forms[varied] === forms[base]);
+	return { number: same(pairsOf(type, PLURALS)), gender: same(pairsOf(type, FEMININES)) };
+}
+
+/** The forms with those that do not vary copied from the ones that stand for them. */
+export function applyInvariable(type: WordType, forms: Forms, invariable: Invariable): Forms {
+	const applied: Forms = { ...forms };
+	// Feminines first: the feminine plural then copies the right singular.
+	const pairs = [...(invariable.gender ? pairsOf(type, FEMININES) : []), ...(invariable.number ? pairsOf(type, PLURALS) : [])];
+	for (const [varied, base] of pairs) {
+		const form = applied[base];
+		if (form !== undefined) applied[varied] = form;
+	}
+	return applied;
+}
+
+/** The slots still to be typed once some forms copy others. */
+export function variedSlots(type: WordType, invariable: Invariable): FormSlot[] {
+	const copied = new Set([...(invariable.number ? pairsOf(type, PLURALS) : []), ...(invariable.gender ? pairsOf(type, FEMININES) : [])].map(([varied]) => varied));
+	return formSlots(type).filter((slot) => !copied.has(slot));
+}
+
 function plural(word: string): string {
 	if (/[sxz]$/i.test(word)) return word;
 	if (/al$/i.test(word)) return `${word.slice(0, -2)}aux`;
@@ -90,13 +145,21 @@ function plural(word: string): string {
 	return `${word}s`;
 }
 
+function feminine(word: string): string {
+	return /e$/i.test(word) ? word : `${word}e`;
+}
+
+/** The regular form of a slot that varies, from the form it would otherwise copy. */
+export function regularForm(slot: FormSlot, base: string): string {
+	return slot === "fs" ? feminine(base) : plural(base);
+}
+
 /** The regular forms, to be corrected by hand. A verb is not conjugated. */
 export function proposeForms(word: string, type: WordType): Forms {
 	const slots = formSlots(type);
 	if (slots.includes("s")) return { s: word, p: plural(word) };
 	if (slots.includes("ms")) {
-		const feminine = /e$/i.test(word) ? word : `${word}e`;
-		return { ms: word, fs: feminine, mp: plural(word), fp: plural(feminine) };
+		return { ms: word, fs: feminine(word), mp: plural(word), fp: plural(feminine(word)) };
 	}
 	// A noun without a singular is added as it is: in the plural.
 	if (slots.includes("p")) return { p: word };
@@ -158,19 +221,26 @@ function nounEntries(word: string, gender: "m" | "f" | "e", forms: Forms): Engin
 	return entries;
 }
 
-/** The four forms of a word that varies in gender; a form shared by both is tagged once. */
+/** The forms of a word that varies in gender; one shared by both genders, or both numbers, is tagged once. */
 function genderedEntries(word: string, category: ":N" | ":A" | ":N:A", forms: Forms): EngineEntry[] {
 	const lemma = forms.ms ?? word;
 	const entries: EngineEntry[] = [];
-	const pair = (masculine: string | undefined, feminine: string | undefined, number: "s" | "p"): void => {
+	const pair = (masculine: string | undefined, feminine: string | undefined, number: "s" | "p" | "i"): void => {
 		if (masculine && masculine === feminine) entries.push([masculine, lemma, `${category}:e:${number}/*`]);
 		else {
 			if (masculine) entries.push([masculine, lemma, `${category}:m:${number}/*`]);
 			if (feminine) entries.push([feminine, lemma, `${category}:f:${number}/*`]);
 		}
 	};
-	pair(lemma, forms.fs, "s");
-	pair(forms.mp, forms.fp, "p");
+	const masculineInvariable = lemma === forms.mp;
+	const feminineInvariable = !!forms.fs && forms.fs === forms.fp;
+	if (masculineInvariable && feminineInvariable) pair(lemma, forms.fs, "i");
+	else {
+		if (masculineInvariable) pair(lemma, undefined, "i");
+		if (feminineInvariable) pair(undefined, forms.fs, "i");
+		pair(masculineInvariable ? undefined : lemma, feminineInvariable ? undefined : forms.fs, "s");
+		pair(masculineInvariable ? undefined : forms.mp, feminineInvariable ? undefined : forms.fp, "p");
+	}
 	return entries;
 }
 
