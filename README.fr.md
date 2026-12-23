@@ -45,11 +45,11 @@ Grammalecte ne fait pas partie du plugin. Le choix du moteur se fait dans
 Le détail de chaque moteur, les commandes et les réglages sont dans
 [docs/utilisation.md](docs/utilisation.md).
 
-## Dictionnaire partagé
+## Dictionnaire personnel
 
-Désactivé par défaut. Activé, le plugin accepte aussi les mots du dictionnaire d'Obsidian et ceux
-d'une note du coffre, synchronisée avec lui. Ce qui est partagé, les retraits et les limites sur
-mobile sont décrits dans [docs/utilisation.md](docs/utilisation.md#dictionnaire-partagé).
+Les mots que vous acceptez sont enregistrés dans `dictionnaire.json`, dans le dossier du plugin.
+Sur ordinateur, vous pouvez aussi le partager avec le correcteur d'Obsidian (désactivé par
+défaut). Le détail est dans [docs/utilisation.md](docs/utilisation.md#dictionnaire-personnel).
 
 ## Réseau et confidentialité
 

@@ -58,11 +58,11 @@ export interface GrammalecteSettings {
 	gcOptions: Record<string, boolean>;
 	/** Rule ids the user chose never to see again. */
 	ignoredRules: string[];
-	/** Words the user added to their personal dictionary. */
+	/** Words of earlier versions, read once to create the dictionary file. */
 	ignoredWords: string[];
-	/** Share a dictionary with Obsidian: a note of the vault, plus Obsidian's own words read live. */
+	/** Share the personal dictionary with Obsidian's spellchecker. */
 	sharedDictionary: boolean;
-	/** Path, in the vault, of the note that holds the shared dictionary. */
+	/** The dictionary note of earlier versions, read once to create the dictionary file. */
 	sharedDictionaryPath: string;
 	/** Regular expressions (JavaScript syntax): the text they match is never checked. */
 	ignoredPatterns: string[];

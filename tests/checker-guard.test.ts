@@ -11,9 +11,13 @@ vi.mock("../src/providers", () => ({
 import { applyIssueReplacement } from "../src/editor/apply";
 import { Checker } from "../src/checker";
 import { toIssue } from "../src/types";
+import { wordKey } from "../src/dictionary/format";
 
 function plugin(overrides: Record<string, unknown> = {}) {
 	return {
+		dictionary: {
+			keys: async () => new Set(((overrides.ignoredWords ?? []) as string[]).map(wordKey)),
+		},
 		settings: {
 			ignoreMarkdownSyntax: true,
 			ignorePhonetics: false,

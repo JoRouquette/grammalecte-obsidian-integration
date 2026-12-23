@@ -12,6 +12,7 @@ vi.mock("../src/providers", () => ({ createProvider }));
 
 import { Checker } from "../src/checker";
 import type { Issue, Provider } from "../src/types";
+import { wordKey } from "../src/dictionary/format";
 
 function issue(overrides: Partial<Issue>): Issue {
 	return { from: 0, to: 1, kind: "grammar", message: "m", suggestions: [], ruleId: "r", word: "w", ...overrides };
@@ -53,6 +54,9 @@ function controlledProvider() {
 
 function fakePlugin(overrides: Record<string, unknown> = {}) {
 	return {
+		dictionary: {
+			keys: async () => new Set(((overrides.ignoredWords ?? []) as string[]).map(wordKey)),
+		},
 		settings: {
 			ignoreMarkdownSyntax: false,
 			ignorePhonetics: false,

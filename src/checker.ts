@@ -111,10 +111,7 @@ export class Checker {
 			spelling: this.settings.checkSpelling,
 			gcOptions: this.settings.gcOptions,
 		});
-		const ignoredWords = new Set(this.settings.ignoredWords.map(wordKey));
-		if (this.settings.sharedDictionary && this.settings.checkSpelling) {
-			for (const key of await this.plugin.dictionary.keys()) ignoredWords.add(key);
-		}
+		const ignoredWords = this.settings.checkSpelling ? await this.plugin.dictionary.keys() : new Set<string>();
 		const ignoredRules = new Set(this.settings.ignoredRules);
 		// The personal dictionary only concerns spelling; grammar issues are filtered by rule.
 		return issues
