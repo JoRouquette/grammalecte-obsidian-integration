@@ -1,3 +1,10 @@
+## [1.13.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.12.0...1.13.0) (2026-12-23)
+
+### Features
+
+* mark personal words as invariable in number or gender ([c39da4c](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/c39da4c91305ee8ec7fb59ed8120eb454ecf3fab))
+* offer more word types in the personal dictionary ([118cb2f](https://github.com/JoRouquette/grammalecte-obsidian-integration/commit/118cb2f0402da9e9a40c22ec481302377207858a))
+
 ## [1.12.0](https://github.com/JoRouquette/grammalecte-obsidian-integration/compare/1.11.0...1.12.0) (2026-12-23)
 
 ### Features
