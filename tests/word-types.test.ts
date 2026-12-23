@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { acceptedForms, engineEntries, formSlots, proposeForms, untypedWords } from "../src/dictionary/types";
+import { acceptedForms, carryForms, engineEntries, formSlots, proposeForms, untypedWords, WORD_TYPES, type Forms, type WordType } from "../src/dictionary/types";
+import { setLocale, t } from "../src/i18n";
 import { PersonalDictionary } from "../src/dictionary/store";
 import { DICTIONARY_BUILDER } from "../src/engine/files";
 import { ENGINE_GLUE } from "../src/engine/glue";
@@ -181,5 +182,75 @@ describe("review fixes", () => {
 		const { dictionary, stored } = setup([{ word: "flurme" }]);
 		expect(await dictionary.qualify("zorglu", { type: "adverbe", forms: {} })).toBe(false);
 		expect(stored()).toEqual([{ word: "flurme" }]);
+	});
+});
+
+describe("further qualifiers", () => {
+	const given = (word: string, type: WordType, forms: Forms = proposeForms(word, type)) => engineEntries([{ word, type, forms }]);
+
+	it("tags an epicene noun for both genders, and once when it does not vary", () => {
+		expect(given("zorgliste", "nom-e")).toEqual([
+			["zorgliste", "zorgliste", ":N:e:s/*"],
+			["zorglistes", "zorgliste", ":N:e:p/*"],
+		]);
+		expect(given("flux", "nom-e")).toEqual([["flux", "flux", ":N:e:i/*"]]);
+	});
+
+	it("takes the four forms of a noun of two genders", () => {
+		expect(given("drume", "nom-mf", { ms: "drume", fs: "drumesse", mp: "drumes", fp: "drumesses" })).toEqual([
+			["drume", "drume", ":N:m:s/*"],
+			["drumesse", "drume", ":N:f:s/*"],
+			["drumes", "drume", ":N:m:p/*"],
+			["drumesses", "drume", ":N:f:p/*"],
+		]);
+	});
+
+	it("tags a word that is both a noun and an adjective", () => {
+		expect(given("Zorglu", "nom-adj")).toEqual([
+			["zorglu", "zorglu", ":N:A:m:s/*"],
+			["zorglue", "zorglu", ":N:A:f:s/*"],
+			["zorglus", "zorglu", ":N:A:m:p/*"],
+			["zorglues", "zorglu", ":N:A:f:p/*"],
+		]);
+	});
+
+	it("asks only the plural of a noun that has no singular", () => {
+		expect(formSlots("nom-f-pl")).toEqual(["p"]);
+		expect(proposeForms("flurmailles", "nom-f-pl")).toEqual({ p: "flurmailles" });
+		expect(given("Flurmailles", "nom-f-pl")).toEqual([["flurmailles", "flurmailles", ":N:f:p/*"]]);
+		expect(given("zorgiens", "nom-m-pl")).toEqual([["zorgiens", "zorgiens", ":N:m:p/*"]]);
+	});
+
+	it.each([
+		["prenom-e", ":M1:e:i/*"],
+		["famille", ":M2:e:i/*"],
+		["lieu", ":MP:e:i/*"],
+		["lieu-m", ":MP:m:i/*"],
+		["lieu-f", ":MP:f:i/*"],
+	] as const)("keeps the capital of a proper noun: %s", (type, tag) => {
+		expect(formSlots(type)).toEqual([]);
+		expect(given("Kraxis", type)).toEqual([["Kraxis", "Kraxis", tag]]);
+	});
+
+	it("lists every qualifier, each with a label in both languages", () => {
+		expect(WORD_TYPES).toHaveLength(17);
+		for (const language of ["en", "fr"] as const) {
+			setLocale(language);
+			for (const type of WORD_TYPES) expect(t(`wordModal.types.${type}`)).not.toContain("wordModal.");
+		}
+		setLocale("en");
+	});
+});
+
+describe("forms carried over a change of type", () => {
+	it("takes a corrected plural from a noun to both genders, and back", () => {
+		expect(carryForms("nom-m", "nom-adj", { s: "zorgal", p: "zorgals" })).toMatchObject({ ms: "zorgal", mp: "zorgals" });
+		expect(carryForms("nom-adj", "nom-m", { ms: "zorgal", mp: "zorgals" })).toMatchObject({ s: "zorgal", p: "zorgals" });
+	});
+
+	it("keeps a feminine noun on the feminine side", () => {
+		expect(carryForms("nom-f", "nom-mf", { s: "drumesse", p: "drumesses" })).toEqual({ s: "drumesse", p: "drumesses", fs: "drumesse", fp: "drumesses" });
+		expect(carryForms("nom-mf", "nom-f", { ms: "drume", fs: "drumesse", fp: "drumesses" })).toMatchObject({ s: "drumesse", p: "drumesses" });
+		expect(carryForms("nom-mf", "nom-f-pl", { fp: "drumesses" })).toMatchObject({ p: "drumesses" });
 	});
 });

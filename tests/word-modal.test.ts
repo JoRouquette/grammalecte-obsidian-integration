@@ -109,6 +109,13 @@ describe("WordTypeModal", () => {
 		expect(ui.texts.map((text) => text.value)).toEqual(["flurme", "flurmz"]);
 	});
 
+	it("carries a corrected plural to a type with both genders", async () => {
+		open([{ word: "zorgal", type: "nom-m", forms: { s: "zorgal", p: "zorgals" } }]);
+		await flush();
+		ui.dropdown!.change("nom-adj");
+		expect(ui.texts.map((text) => text.value)).toEqual(["zorgal", "zorgale", "zorgals", "zorgales"]);
+	});
+
 	it("leaves a type it does not know when none is chosen", async () => {
 		const { qualify } = open([{ word: "flurme", type: "pronom" }]);
 		await flush();
