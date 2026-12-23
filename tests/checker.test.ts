@@ -123,6 +123,22 @@ describe("Checker.check filtering", () => {
 	});
 });
 
+describe("Checker and the typed words", () => {
+	const words = [["flurme", "flurme", ":N:f:s/*"]];
+
+	it.each([
+		["js", words],
+		["server", undefined],
+	])("with the %s provider", async (provider, sent) => {
+		const check = vi.fn((_text: string, _options: { words?: unknown }) => Promise.resolve([]));
+		createProvider.mockReturnValue({ check, unload: vi.fn() });
+		const plugin = fakePlugin({ provider });
+		Object.assign(plugin.dictionary, { engineWords: async () => words });
+		await new Checker(plugin as never).check("texte");
+		expect(check.mock.calls[0]![1].words).toEqual(sent);
+	});
+});
+
 describe("Checker masking guard", () => {
 	it("drops a suggestion whose range reaches into masked text", async () => {
 		createProvider.mockReturnValue({
