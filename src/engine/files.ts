@@ -29,6 +29,9 @@ export const ENGINE_DATA = [
 
 export const ENGINE_FILES = [...ENGINE_SCRIPTS, ...ENGINE_DATA];
 
+/** Compiles the typed words. Engines installed by earlier versions do not hold it, and work without. */
+export const DICTIONARY_BUILDER = "grammalecte/graphspell/dawg.js";
+
 /** Folder, relative to the plugin folder, where the engine is installed. */
 export const ENGINE_DIR = "engine";
 

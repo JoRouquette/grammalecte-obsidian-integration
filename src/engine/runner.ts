@@ -4,6 +4,7 @@ export interface EngineCheckOptions {
 	grammar: boolean;
 	spelling: boolean;
 	gcOptions: Record<string, boolean>;
+	words?: [string, string, string][];
 }
 
 export interface EngineParagraphResult {

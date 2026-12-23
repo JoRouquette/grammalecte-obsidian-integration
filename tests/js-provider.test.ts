@@ -14,6 +14,7 @@ vi.mock("../src/engine/installer", () => ({
 
 import { ENGINE_CHECK_TIMEOUT_MS } from "../src/engine/runner";
 import { JsProvider } from "../src/providers/js";
+import { ENGINE_SCRIPTS } from "../src/engine/files";
 
 function releaseInstall(): void {
 	installed.release?.();
@@ -55,6 +56,17 @@ afterEach(() => {
 });
 
 describe("JsProvider", () => {
+	it("gives the worker the dictionary builder when the engine holds it", async () => {
+		const posted = vi.spyOn(FakeWorker.prototype, "postMessage");
+		const load = new JsProvider({} as never).load();
+		await vi.waitFor(() => expect(installed.release).not.toBeNull());
+		releaseInstall();
+		await load;
+		const message = posted.mock.calls[0]![0] as unknown as { sources: string[] };
+		expect(message.sources).toHaveLength(ENGINE_SCRIPTS.length + 2); // the builder and the glue
+		posted.mockRestore();
+	});
+
 	it("does not start a worker when unloaded while the engine files are being verified", async () => {
 		const provider = new JsProvider({} as never);
 		const check = provider.load().then(

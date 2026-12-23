@@ -51,6 +51,9 @@ Les mots que vous acceptez sont enregistrés dans `dictionnaire.json`, dans le d
 Sur ordinateur, vous pouvez aussi le partager avec le correcteur d'Obsidian (désactivé par
 défaut). Le détail est dans [docs/utilisation.md](docs/utilisation.md#dictionnaire-personnel).
 
+Avec le moteur intégré, un mot peut recevoir un type (nom, adjectif, adverbe, prénom, lieu, verbe) pour
+que Grammalecte fasse les accords. Réinstallez le moteur s'il date d'une version précédente.
+
 ## Réseau et confidentialité
 
 Aucun texte de note n'est envoyé tant que vous ne lancez pas une vérification (le bouton Test et les

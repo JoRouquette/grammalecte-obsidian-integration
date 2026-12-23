@@ -1,3 +1,6 @@
+import { Notice } from "obsidian";
+import { untypedWords } from "../dictionary/types";
+import { t } from "../i18n";
 import type GrammalectePlugin from "../main";
 
 /** How a list row reads and saves entries that do not live in the settings. */
@@ -11,13 +14,32 @@ export interface ListHooks {
 	 * list itself, which then saves the settings.
 	 */
 	removed?: (entry: string) => Promise<boolean> | null;
+	/** Opens what else an entry can be told; a button is then shown on each entry. */
+	edit?: (entry: string) => void;
+	/** Goes through the entries still to be told it; a button is then shown beside "Add". */
+	editAll?: () => void;
 }
 
 type DictionaryPlugin = Pick<GrammalectePlugin, "dictionary" | "dictionaryChanged">;
 
 /** The list of the personal dictionary reads and writes its file. */
-export function dictionaryHooks(plugin: DictionaryPlugin, reload: () => void): ListHooks {
+export function dictionaryHooks(plugin: DictionaryPlugin, reload: () => void, open?: (words: string[]) => void): ListHooks {
 	return {
+		...(open
+			? {
+					edit: (entry: string) => open([entry]),
+					editAll: () => {
+						plugin.dictionary.entries().then(
+							(entries) => {
+								const words = untypedWords(entries);
+								if (words.length > 0) open(words.sort((a, b) => a.localeCompare(b)));
+								else new Notice(`Grammalecte: ${t("wordModal.allTyped")}`);
+							},
+							(error: unknown) => new Notice(`Grammalecte: ${error instanceof Error ? error.message : String(error)}`, 8000),
+						);
+					},
+				}
+			: {}),
 		load: () => plugin.dictionary.list(),
 		added: async (entries) => {
 			await plugin.dictionary.tryAddAll(entries);

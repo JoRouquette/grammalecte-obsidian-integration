@@ -5,13 +5,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const requestUrl = vi.hoisted(() => vi.fn());
 vi.mock("obsidian", () => ({ requestUrl }));
 
-import { ENGINE_DATA, ENGINE_FILES } from "../src/engine/files";
+import { DICTIONARY_BUILDER, ENGINE_DATA, ENGINE_FILES } from "../src/engine/files";
 import { setLocale } from "../src/i18n";
 import {
 	MANIFEST_FILE,
 	readVerifiedEngine,
 	assertAllowedDownloadUrl,
 	extractEngineFiles,
+	engineBuildsWords,
 	installEngine,
 	engineStatus,
 	isEngineInstalled,
@@ -405,4 +406,33 @@ describe("engine integrity and recovery", () => {
 		expect(versions.size).toBe(1);
 	});
 
+});
+
+describe("the dictionary builder", () => {
+	const builder = () => `${PLUGIN_DIR}/engine/${DICTIONARY_BUILDER}`;
+	const withBuilder = (): Uint8Array => {
+		const entries: Record<string, Uint8Array> = {};
+		for (const file of [...ENGINE_FILES, DICTIONARY_BUILDER]) {
+			const isData = (ENGINE_DATA as readonly string[]).includes(file);
+			entries[file] = new TextEncoder().encode(isData ? "{}" : "var x = 1;");
+		}
+		return zipSync(entries);
+	};
+
+	it("is installed and verified when the archive holds it", async () => {
+		serve(withBuilder());
+		const plugin = makePlugin(adapter);
+		await installEngine(plugin);
+		expect(await engineBuildsWords(plugin)).toBe(true);
+		expect((await readVerifiedEngine(plugin))[DICTIONARY_BUILDER]).toBeDefined();
+		adapter.files.set(builder(), new Uint8Array([1]));
+		expect(await isEngineInstalled(plugin)).toBe(false);
+	});
+
+	it("is not needed by an engine installed before", async () => {
+		seedOldInstall(adapter);
+		const plugin = makePlugin(adapter);
+		expect(await isEngineInstalled(plugin)).toBe(true);
+		expect(await engineBuildsWords(plugin)).toBe(false);
+	});
 });

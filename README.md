@@ -208,6 +208,9 @@ dictionary note, which is left in place). The file follows your devices only if 
 the whole plugin folder (Obsidian Sync probably does not), and **uninstalling the plugin deletes it**. A file that cannot be read is
 reported and never overwritten.
 
+With the built-in engine, a word can be given a type (noun, adjective, adverb, name, place, verb) so
+that Grammalecte agrees around it. Install the engine again if an earlier version installed it.
+
 With *Share with Obsidian's spellchecker* on (desktop only), spelling also accepts the words of
 Obsidian's dictionary, without listing them, and a word added or removed in the plugin is added or
 removed there too.

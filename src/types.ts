@@ -41,6 +41,8 @@ export interface CheckOptions {
 	spelling: boolean;
 	/** Grammalecte rule options, e.g. `{ "apos": false }`. */
 	gcOptions: Record<string, boolean>;
+	/** Typed words of the personal dictionary, for the built-in engine only: never sent to a server. */
+	words?: [string, string, string][];
 }
 
 export interface Provider {

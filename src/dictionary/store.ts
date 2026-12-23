@@ -3,6 +3,7 @@ import { t } from "../i18n";
 import { DEFAULT_SETTINGS, type GrammalecteSettings } from "../settings";
 import { dictionaryWords, lineWord, wordKey } from "./format";
 import { obsidianSpeller, type SpellerSession } from "./speller";
+import { acceptedForms, cleanForms, engineEntries, type EngineEntry, type Qualification, type TypedWord } from "./types";
 
 export const DICTIONARY_FILE = "dictionnaire.json";
 const FORMAT_VERSION = 1;
@@ -14,7 +15,7 @@ export interface DictionaryHost {
 }
 
 /** One word of the file. What else an entry holds is written back as it was read. */
-interface Entry {
+export interface Entry {
 	word: string;
 	[key: string]: unknown;
 }
@@ -87,19 +88,78 @@ export class PersonalDictionary {
 		return this.enqueue(async () => this.words(await this.load()));
 	}
 
-	/** Keys of every word to accept. */
+	/** The words with their types. Rejects when the file cannot be read. */
+	entries(): Promise<TypedWord[]> {
+		return this.enqueue(async () => {
+			const data = await this.load();
+			this.reported = false;
+			return data.words.map((entry) => ({ ...entry }));
+		});
+	}
+
+	/** What the engine builds its own dictionary from. Never rejects: keys() reports a failure. */
+	engineWords(): Promise<EngineEntry[]> {
+		return this.enqueue(async () => {
+			try {
+				return engineEntries((await this.load()).words);
+			} catch (error) {
+				console.error("Grammalecte: cannot use the dictionary file", error);
+				return engineEntries(this.last?.words ?? []);
+			}
+		});
+	}
+
+	/** Keys of every word and form to accept. */
 	keys(): Promise<Set<string>> {
 		return this.enqueue(async () => {
 			let words: string[];
+			let forms: string[];
 			try {
-				words = this.words(await this.load());
+				const data = await this.load();
+				words = this.words(data);
+				forms = data.words.flatMap(acceptedForms);
 			} catch (error) {
 				this.reportFailure("dictionary.readFailed", error);
-				words = await this.fallbackWords();
+				const known = await this.fallbackEntries();
+				words = known.map((entry) => entry.word);
+				forms = known.flatMap(acceptedForms);
 			}
-			const accepted = new Set(words.map(wordKey));
+			const accepted = new Set(forms.map(wordKey));
+			// Obsidian receives the words, not their forms: a removal then takes back what was given.
 			if (this.host.settings.sharedDictionary) await this.sync(words, accepted);
 			return accepted;
+		});
+	}
+
+	/** Writes the type and forms of a word, or takes them off. False, with a notice, when it cannot. */
+	qualify(word: string, qualification: Qualification | null): Promise<boolean> {
+		return this.enqueue(async () => {
+			try {
+				const data = await this.load();
+				// Removed since the window was opened, by another device for instance.
+				if (!data.words.some((entry) => wordKey(entry.word) === wordKey(word))) {
+					new Notice(`Grammalecte: ${t("wordModal.gone", { value: word })}`, 8000);
+					return false;
+				}
+				const words = data.words.map((entry): Entry => {
+					if (wordKey(entry.word) !== wordKey(word)) return entry;
+					const next: Entry = { ...entry };
+					delete next.type;
+					delete next.forms;
+					if (qualification) {
+						next.type = qualification.type;
+						const forms = cleanForms(qualification.type, qualification.forms);
+						if (Object.keys(forms).length > 0) next.forms = forms;
+					}
+					return next;
+				});
+				await this.save({ ...data, words });
+				return true;
+			} catch (error) {
+				console.error("Grammalecte: cannot write the dictionary file", error);
+				new Notice(`Grammalecte: ${t("dictionary.writeFailed", { value: word })}`, 8000);
+				return false;
+			}
 		});
 	}
 
@@ -181,16 +241,16 @@ export class PersonalDictionary {
 	}
 
 	/** Without a readable file: the last words read, else the backup's, else the plugin's old list. */
-	private async fallbackWords(): Promise<string[]> {
-		if (this.last) return this.words(this.last);
+	private async fallbackEntries(): Promise<Entry[]> {
+		if (this.last) return this.last.words;
 		try {
 			const { adapter } = this.host.app.vault;
 			const backup = `${this.path}.bak`;
-			if (await adapter.exists(backup)) return parse(await adapter.read(backup)).words.map((entry) => entry.word);
+			if (await adapter.exists(backup)) return parse(await adapter.read(backup)).words;
 		} catch (error) {
 			console.error("Grammalecte: cannot read the backup of the dictionary", error);
 		}
-		return [...this.host.settings.ignoredWords];
+		return this.host.settings.ignoredWords.map((word) => ({ word }));
 	}
 
 	/**
