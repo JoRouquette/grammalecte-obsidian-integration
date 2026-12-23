@@ -7,6 +7,7 @@ interface Field {
 const ui = vi.hoisted(() => ({
 	dropdown: null as null | Field,
 	texts: [] as Field[],
+	toggles: new Map<string, { value: boolean; change: (value: boolean) => void }>(),
 	buttons: new Map<string, () => void>(),
 }));
 
@@ -23,11 +24,24 @@ vi.mock("obsidian", async (original) => {
 		return made;
 	};
 	class Setting {
-		setName = () => this;
+		private name = "";
+		setName = (name: string) => ((this.name = name), this);
+		addToggle(build: (toggle: unknown) => void): this {
+			const made = {
+				value: false,
+				change: (_value: boolean): void => {},
+				setValue: (value: boolean) => ((made.value = value), made),
+				onChange: (callback: (value: boolean) => void) => ((made.change = callback), made),
+			};
+			ui.toggles.set(this.name, made);
+			build(made);
+			return this;
+		}
 		setHeading = () => this;
 		addDropdown(build: (dropdown: unknown) => void): this {
 			ui.dropdown = field();
 			ui.texts = [];
+			ui.toggles.clear();
 			build(ui.dropdown);
 			return this;
 		}
@@ -109,11 +123,114 @@ describe("WordTypeModal", () => {
 		expect(ui.texts.map((text) => text.value)).toEqual(["flurme", "flurmz"]);
 	});
 
+	it("carries a corrected plural to a type with both genders", async () => {
+		open([{ word: "zorgal", type: "nom-m", forms: { s: "zorgal", p: "zorgals" } }]);
+		await flush();
+		ui.dropdown!.change("nom-adj");
+		expect(ui.texts.map((text) => text.value)).toEqual(["zorgal", "zorgale", "zorgals", "zorgales"]);
+	});
+
 	it("leaves a type it does not know when none is chosen", async () => {
 		const { qualify } = open([{ word: "flurme", type: "pronom" }]);
 		await flush();
 		ui.buttons.get("Save")!();
 		await flush();
 		expect(qualify).not.toHaveBeenCalled();
+	});
+
+	const values = () => ui.texts.map((text) => text.value);
+	const number = () => ui.toggles.get("Same form in the plural")!;
+	const gender = () => ui.toggles.get("Same form in the feminine")!;
+
+	it("hides the plural of a word invariable in number and saves it equal to the singular", async () => {
+		const { qualify } = open([{ word: "flurme" }]);
+		await flush();
+		ui.dropdown!.change("nom-m");
+		expect(number().value).toBe(false);
+		number().change(true);
+		expect(values()).toEqual(["flurme"]);
+		ui.texts[0]!.change("flurmo");
+		ui.buttons.get("Save")!();
+		await flush();
+		expect(qualify).toHaveBeenCalledWith("flurme", { type: "nom-m", forms: { s: "flurmo", p: "flurmo" } });
+	});
+
+	it("checks the box of identical forms, and proposes the regular ones when unchecked", async () => {
+		open([{ word: "blavu", type: "adjectif", forms: { ms: "blavu", fs: "blavu", mp: "blavus", fp: "blavus" } }]);
+		await flush();
+		expect([number().value, gender().value]).toEqual([false, true]);
+		expect(values()).toEqual(["blavu", "blavus"]);
+		gender().change(false);
+		expect(values()).toEqual(["blavu", "blavue", "blavus", "blavues"]);
+	});
+
+	it("keeps a box checked through a change of type", async () => {
+		const { qualify } = open([{ word: "flurme" }]);
+		await flush();
+		ui.dropdown!.change("nom-m");
+		number().change(true);
+		ui.dropdown!.change("adjectif");
+		expect(number().value).toBe(true);
+		number().change(true);
+		gender().change(true);
+		expect(values()).toEqual(["flurme"]);
+		ui.buttons.get("Save")!();
+		await flush();
+		expect(qualify).toHaveBeenCalledWith("flurme", { type: "adjectif", forms: { ms: "flurme", fs: "flurme", mp: "flurme", fp: "flurme" } });
+	});
+
+	it("offers no box where nothing varies", async () => {
+		open([{ word: "flurme", type: "adverbe" }]);
+		await flush();
+		expect(ui.toggles.size).toBe(0);
+	});
+
+	it("proposes each plural from its own gender when the number box is unchecked", async () => {
+		open([{ word: "zorgeau", type: "adjectif", forms: { ms: "zorgeau", fs: "zorgelle", mp: "zorgeau", fp: "zorgelle" } }]);
+		await flush();
+		number().change(false);
+		expect(values()).toEqual(["zorgeau", "zorgelle", "zorgeaux", "zorgelles"]);
+	});
+
+	it("does not keep a proposal the user never saved or typed", async () => {
+		open([{ word: "flurme" }]);
+		await flush();
+		ui.dropdown!.change("nom-m-pl");
+		ui.dropdown!.change("nom-m");
+		expect(number().value).toBe(false);
+		expect(values()).toEqual(["flurme", "flurmes"]);
+	});
+
+	it("keeps a saved feminine hidden by a box through a change of type", async () => {
+		open([{ word: "zorgeau", type: "adjectif", forms: { ms: "zorgeau", fs: "zorgelle", mp: "zorgeaux", fp: "zorgelles" } }]);
+		await flush();
+		gender().change(true);
+		ui.dropdown!.change("nom-mf");
+		gender().change(false);
+		expect(values()).toEqual(["zorgeau", "zorgelle", "zorgeaux", "zorgelles"]);
+	});
+
+	it("leaves a typed form alone, and follows a corrected singular otherwise", async () => {
+		open([{ word: "flurme" }]);
+		await flush();
+		ui.dropdown!.change("nom-m");
+		number().change(true);
+		ui.texts[0]!.change("flurmo");
+		number().change(false);
+		expect(values()).toEqual(["flurmo", "flurmos"]);
+		ui.texts[1]!.change("flurmo");
+		number().change(true);
+		number().change(false);
+		expect(values()).toEqual(["flurmo", "flurmo"]);
+	});
+
+	it("saves the word itself when the field a box copies is emptied", async () => {
+		const { qualify } = open([{ word: "frouix" }]);
+		await flush();
+		ui.dropdown!.change("nom-m");
+		ui.texts[0]!.change("  ");
+		ui.buttons.get("Save")!();
+		await flush();
+		expect(qualify).toHaveBeenCalledWith("frouix", { type: "nom-m", forms: { s: "frouix", p: "frouix" } });
 	});
 });

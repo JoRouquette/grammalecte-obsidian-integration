@@ -197,8 +197,17 @@ Aucun mot du dictionnaire n'est envoyé au serveur Grammalecte en plus du texte 
 
 ### Types des mots
 
-Un mot accepté n'est plus signalé, mais Grammalecte ne sait pas comment l'accorder. Le bouton à étiquette d'un mot, ou **Qualifier les mots** pour tous ceux qui ne le sont pas encore, permet de lui donner un type : nom, adjectif, adverbe, prénom ou personnage, lieu, verbe. Les formes régulières sont proposées et se corrigent avant d'enregistrer.
+Un mot accepté n'est plus signalé, mais Grammalecte ne sait pas comment l'accorder. Le bouton à étiquette d'un mot, ou **Qualifier les mots** pour tous ceux qui ne le sont pas encore, permet de lui donner un type :
 
+- **nom** : masculin, féminin, épicène (« un ou une artiste »), à deux genres (quatre formes), à la fois nom et adjectif, ou toujours au pluriel ;
+- **adjectif**, **adverbe**, **verbe** ;
+- **nom propre** : prénom ou personnage (masculin, féminin, épicène), nom de famille, lieu (masculin, féminin ou sans genre précisé).
+
+Les formes régulières sont proposées et se corrigent avant d'enregistrer.
+
+Deux cases évitent de saisir deux fois la même forme. **Same form in the plural** (noms, sauf ceux toujours au pluriel, et adjectifs) masque les champs du pluriel. **Same form in the feminine** (adjectifs, noms à deux genres, « nom et adjectif ») masque ceux du féminin. Elles sont cochées d'avance quand les formes sont identiques.
+
+- **Plusieurs appareils** : mettez le plugin à jour partout. Une version plus ancienne ne reconnaît pas un type récent ni les formes saisies avec lui.
 - **Moteur intégré seulement.** Avec un serveur, les types n'ont aucun effet sur la grammaire ; les formes saisies restent acceptées à l'orthographe.
 - **Réinstallez le moteur** s'il a été installé par une version précédente : il lui manque le compilateur de dictionnaire.
 - **Verbes** : saisissez les formes voulues (infinitif, présent, participe passé). Elles ne sont pas conjuguées, les autres temps restent signalés et les corrections proposées autour d'un verbe ajouté sont souvent médiocres.
