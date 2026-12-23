@@ -1,6 +1,6 @@
 import { App, Modal, Notice, Setting } from "obsidian";
 import { t } from "../i18n";
-import { cleanForms, formSlots, isWordType, proposeForms, WORD_TYPES, type Forms, type WordType } from "../dictionary/types";
+import { carryForms, cleanForms, formSlots, isWordType, proposeForms, WORD_TYPES, type Forms, type WordType } from "../dictionary/types";
 import { engineBuildsWords } from "../engine/installer";
 import type GrammalectePlugin from "../main";
 
@@ -69,7 +69,9 @@ export class WordTypeModal extends Modal {
 			dropdown.addOption("", t("wordModal.none"));
 			for (const type of WORD_TYPES) dropdown.addOption(type, t(`wordModal.types.${type}`));
 			dropdown.setValue(this.type).onChange((value) => {
+				const from = this.type;
 				this.type = isWordType(value) ? value : "";
+				if (this.type) this.kept = { ...this.kept, ...carryForms(from, this.type, this.forms) };
 				this.forms = this.type ? { ...proposeForms(word, this.type), ...cleanForms(this.type, this.kept) } : {};
 				this.draw(word);
 			});

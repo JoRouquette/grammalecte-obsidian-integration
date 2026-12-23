@@ -1,7 +1,25 @@
 import { wordKey } from "./format";
 
 /** What a word of the personal dictionary can be, for the built-in engine to agree around it. */
-export const WORD_TYPES = ["nom-m", "nom-f", "adjectif", "adverbe", "prenom-m", "prenom-f", "lieu", "verbe"] as const;
+export const WORD_TYPES = [
+	"nom-m",
+	"nom-f",
+	"nom-e",
+	"nom-mf",
+	"nom-adj",
+	"nom-m-pl",
+	"nom-f-pl",
+	"adjectif",
+	"adverbe",
+	"prenom-m",
+	"prenom-f",
+	"prenom-e",
+	"famille",
+	"lieu",
+	"lieu-m",
+	"lieu-f",
+	"verbe",
+] as const;
 export type WordType = (typeof WORD_TYPES)[number];
 
 export type FormSlot = "s" | "p" | "ms" | "fs" | "mp" | "fp" | "inf" | "p1s" | "p2s" | "p3s" | "p1p" | "p2p" | "p3p" | "pp";
@@ -23,7 +41,27 @@ export interface TypedWord {
 export type EngineEntry = [string, string, string];
 
 const NOUN: FormSlot[] = ["s", "p"];
-const ADJECTIVE: FormSlot[] = ["ms", "fs", "mp", "fp"];
+const BOTH_GENDERS: FormSlot[] = ["ms", "fs", "mp", "fp"];
+const SLOTS: Partial<Record<WordType, FormSlot[]>> = {
+	"nom-m": NOUN,
+	"nom-f": NOUN,
+	"nom-e": NOUN,
+	"nom-mf": BOTH_GENDERS,
+	"nom-adj": BOTH_GENDERS,
+	"nom-m-pl": ["p"],
+	"nom-f-pl": ["p"],
+	adjectif: BOTH_GENDERS,
+};
+/** Proper nouns: one form, written with its capital. */
+const PROPER_TAGS: Partial<Record<WordType, string>> = {
+	"prenom-m": ":M1:m:i",
+	"prenom-f": ":M1:f:i",
+	"prenom-e": ":M1:e:i",
+	famille: ":M2:e:i",
+	lieu: ":MP:e:i",
+	"lieu-m": ":MP:m:i",
+	"lieu-f": ":MP:f:i",
+};
 const VERB: FormSlot[] = ["inf", "p1s", "p2s", "p3s", "p1p", "p2p", "p3p", "pp"];
 const VERB_TAGS: Partial<Record<FormSlot, string>> = {
 	inf: "Y",
@@ -42,10 +80,7 @@ export function isWordType(value: unknown): value is WordType {
 
 /** The forms asked for a type; a type that does not inflect has none. */
 export function formSlots(type: WordType): FormSlot[] {
-	if (type === "nom-m" || type === "nom-f") return [...NOUN];
-	if (type === "adjectif") return [...ADJECTIVE];
-	if (type === "verbe") return [...VERB];
-	return [];
+	return [...(type === "verbe" ? VERB : (SLOTS[type] ?? []))];
 }
 
 function plural(word: string): string {
@@ -57,12 +92,38 @@ function plural(word: string): string {
 
 /** The regular forms, to be corrected by hand. A verb is not conjugated. */
 export function proposeForms(word: string, type: WordType): Forms {
-	if (type === "nom-m" || type === "nom-f") return { s: word, p: plural(word) };
-	if (type === "adjectif") {
+	const slots = formSlots(type);
+	if (slots.includes("s")) return { s: word, p: plural(word) };
+	if (slots.includes("ms")) {
 		const feminine = /e$/i.test(word) ? word : `${word}e`;
 		return { ms: word, fs: feminine, mp: plural(word), fp: plural(feminine) };
 	}
+	// A noun without a singular is added as it is: in the plural.
+	if (slots.includes("p")) return { p: word };
 	return type === "verbe" ? { inf: word } : {};
+}
+
+/**
+ * Puts the forms of the type being left into the slots the next one reads, so that a corrected
+ * plural is not replaced by the regular one. A feminine noun stays on the feminine side.
+ */
+export function carryForms(from: WordType | "", to: WordType, forms: Forms): Forms {
+	const carried: Forms = { ...forms };
+	const set = (slot: FormSlot, value: string | undefined): void => {
+		if (value !== undefined) carried[slot] = value;
+	};
+	const slots = from ? formSlots(from) : [];
+	if (slots.includes("s")) {
+		set(from === "nom-f" ? "fs" : "ms", forms.s);
+		set(from === "nom-f" ? "fp" : "mp", forms.p);
+	} else if (slots.includes("ms")) {
+		const feminine = to === "nom-f" || to === "nom-f-pl";
+		set("s", feminine ? forms.fs : forms.ms);
+		set("p", feminine ? forms.fp : forms.mp);
+	} else if (slots.includes("p")) {
+		set(from === "nom-f-pl" ? "fp" : "mp", forms.p);
+	}
+	return carried;
 }
 
 /** The forms of the asked slots that hold something, trimmed. */
@@ -88,7 +149,7 @@ export function untypedWords(entries: readonly TypedWord[]): string[] {
 	return entries.filter((entry) => !isWordType(entry.type)).map((entry) => entry.word);
 }
 
-function nounEntries(word: string, gender: "m" | "f", forms: Forms): EngineEntry[] {
+function nounEntries(word: string, gender: "m" | "f" | "e", forms: Forms): EngineEntry[] {
 	const singular = forms.s ?? word;
 	const many = forms.p;
 	if (singular === many) return [[singular, singular, `:N:${gender}:i/*`]];
@@ -97,14 +158,15 @@ function nounEntries(word: string, gender: "m" | "f", forms: Forms): EngineEntry
 	return entries;
 }
 
-function adjectiveEntries(word: string, forms: Forms): EngineEntry[] {
+/** The four forms of a word that varies in gender; a form shared by both is tagged once. */
+function genderedEntries(word: string, category: ":N" | ":A" | ":N:A", forms: Forms): EngineEntry[] {
 	const lemma = forms.ms ?? word;
 	const entries: EngineEntry[] = [];
 	const pair = (masculine: string | undefined, feminine: string | undefined, number: "s" | "p"): void => {
-		if (masculine && masculine === feminine) entries.push([masculine, lemma, `:A:e:${number}/*`]);
+		if (masculine && masculine === feminine) entries.push([masculine, lemma, `${category}:e:${number}/*`]);
 		else {
-			if (masculine) entries.push([masculine, lemma, `:A:m:${number}/*`]);
-			if (feminine) entries.push([feminine, lemma, `:A:f:${number}/*`]);
+			if (masculine) entries.push([masculine, lemma, `${category}:m:${number}/*`]);
+			if (feminine) entries.push([feminine, lemma, `${category}:f:${number}/*`]);
 		}
 	};
 	pair(lemma, forms.fs, "s");
@@ -134,14 +196,33 @@ export function engineEntries(entries: readonly TypedWord[]): EngineEntry[] {
 	return entries.flatMap((entry): EngineEntry[] => {
 		const { word, type } = entry;
 		if (!isWordType(type)) return [];
-		if (type === "lieu") return [[word, word, ":MP:e:i/*"]];
-		if (type === "prenom-m" || type === "prenom-f") return [[word, word, `:M1:${type === "prenom-m" ? "m" : "f"}:i/*`]];
+		const proper = PROPER_TAGS[type];
+		if (proper) return [[word, word, `${proper}/*`]];
 		const base = common(word);
 		const forms: Forms = {};
 		for (const [slot, form] of Object.entries(cleanForms(type, entry.forms))) forms[slot as FormSlot] = common(form);
-		if (type === "nom-m" || type === "nom-f") return nounEntries(base, type === "nom-m" ? "m" : "f", forms);
-		if (type === "adjectif") return adjectiveEntries(base, forms);
-		if (type === "verbe") return verbEntries(base, forms);
-		return [[base, base, ":W/*"]];
+		switch (type) {
+			case "nom-m":
+				return nounEntries(base, "m", forms);
+			case "nom-f":
+				return nounEntries(base, "f", forms);
+			case "nom-e":
+				return nounEntries(base, "e", forms);
+			case "nom-mf":
+				return genderedEntries(base, ":N", forms);
+			case "nom-adj":
+				return genderedEntries(base, ":N:A", forms);
+			case "adjectif":
+				return genderedEntries(base, ":A", forms);
+			case "nom-m-pl":
+			case "nom-f-pl": {
+				const form = forms.p ?? base;
+				return [[form, form, `:N:${type === "nom-m-pl" ? "m" : "f"}:p/*`]];
+			}
+			case "verbe":
+				return verbEntries(base, forms);
+			default:
+				return [[base, base, ":W/*"]];
+		}
 	});
 }
