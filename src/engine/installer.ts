@@ -1,6 +1,6 @@
 import { requestUrl, type DataAdapter, type Plugin } from "obsidian";
 import { unzipSync } from "fflate";
-import { ADDON_API_URL, ENGINE_DATA, ENGINE_DIR, ENGINE_FILES } from "./files";
+import { ADDON_API_URL, DICTIONARY_BUILDER, ENGINE_DATA, ENGINE_DIR, ENGINE_FILES } from "./files";
 import { t } from "../i18n";
 
 export type ProgressReporter = (message: string) => void;
@@ -108,7 +108,9 @@ export function readVerifiedEngine(plugin: Plugin): Promise<Record<string, Uint8
 		if (!(await adapter.exists(manifestPath))) throw new EngineNotInstalledError();
 		const manifest = parseManifest(await adapter.read(manifestPath));
 		const files: Record<string, Uint8Array> = {};
-		for (const file of ENGINE_FILES) {
+		// The builder is checked like the rest once the install record names it.
+		const expected: string[] = [...ENGINE_FILES, ...(DICTIONARY_BUILDER in manifest.files ? [DICTIONARY_BUILDER] : [])];
+		for (const file of expected) {
 			const path = enginePath(plugin, file);
 			if (!(await adapter.exists(path))) throw new EngineNotInstalledError();
 			const content = new Uint8Array(await adapter.readBinary(path));
@@ -121,6 +123,15 @@ export function readVerifiedEngine(plugin: Plugin): Promise<Record<string, Uint8
 		}
 		return files;
 	});
+}
+
+/** Whether the installed engine can compile the typed words. */
+export async function engineBuildsWords(plugin: Plugin): Promise<boolean> {
+	try {
+		return DICTIONARY_BUILDER in (await readVerifiedEngine(plugin));
+	} catch {
+		return false;
+	}
 }
 
 /** True when the engine is completely installed and every file matches its recorded hash. */
@@ -207,7 +218,7 @@ export function extractEngineFiles(archive: Uint8Array): Record<string, Uint8Arr
 	// source, which does not survive bundling; the archive is small enough.
 	const files = unzipSync(archive, {
 		filter: (file) => {
-			if (!(ENGINE_FILES as readonly string[]).includes(file.name)) return false;
+			if (!(ENGINE_FILES as readonly string[]).includes(file.name) && file.name !== DICTIONARY_BUILDER) return false;
 			if (file.originalSize > MAX_ENTRY_BYTES) {
 				throw new Error(`${file.name} is larger than expected; refusing to extract it.`);
 			}
@@ -312,7 +323,7 @@ async function writeEngine(
 	await removeIfExists(adapter, backupDir);
 	try {
 		const hashes: Record<string, string> = {};
-		for (const file of ENGINE_FILES) {
+		for (const file of [...ENGINE_FILES, ...(files[DICTIONARY_BUILDER] ? [DICTIONARY_BUILDER] : [])]) {
 			const content = files[file]!;
 			await ensureParentFolder(adapter, `${tempDir}/${file}`);
 			await adapter.writeBinary(`${tempDir}/${file}`, toArrayBuffer(content));

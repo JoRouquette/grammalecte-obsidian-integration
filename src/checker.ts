@@ -106,7 +106,9 @@ export class Checker {
 				phonetics: false,
 				patterns: [],
 			}));
+		const words = this.settings.provider === "js" ? await this.plugin.dictionary.engineWords() : [];
 		const issues = await provider.check(source, {
+			...(words.length > 0 ? { words } : {}),
 			grammar: this.settings.checkGrammar,
 			spelling: this.settings.checkSpelling,
 			gcOptions: this.settings.gcOptions,

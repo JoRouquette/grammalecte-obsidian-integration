@@ -118,7 +118,7 @@ describe("the engine's personal dictionary", () => {
 			_dLemmas: new Map(),
 			parseParagraph: () => [],
 		};
-		const builder = withBuilder ? "class DAWG { constructor (entries) { this.entries = entries; } createBinaryJSON () { return this.entries.length; } }" : "";
+		const builder = withBuilder ? "var str_transform = { defineAffixCode: function () { 'use strict'; return this.common(); }, common: function () { return 0; } }; class DAWG { constructor (entries, code, langName, dicName, description) { if (typeof dicName !== 'string' || typeof description !== 'string') throw new TypeError(); const stem = str_transform.defineAffixCode; stem(); this.entries = entries; } createBinaryJSON () { return this.entries.length; } }" : "";
 		const engine = `var helpers = {}, conj = { init(){} }, phonet = conj, mfsp = conj;
 var gc_engine = { load(){}, getSpellChecker: () => checker, resetOptions(){}, parse: () => [], version: "t" };`;
 		const api = new Function("checker", `${engine}\n${builder}\n${ENGINE_GLUE}`)(checker) as {

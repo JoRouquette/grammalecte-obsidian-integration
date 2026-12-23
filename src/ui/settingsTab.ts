@@ -24,6 +24,7 @@ import {
 import { checkServerUrl } from "../url";
 import { isValidPattern } from "../markdown";
 import { dictionaryHooks, type ListHooks } from "./dictionaryHooks";
+import { WordTypeModal } from "./wordModal";
 import { addEntries, removeEntry, sortedEntries, type AddOptions, type AddResult } from "./listEdit";
 import { engineStatus, installEngine, removeEngine } from "../engine/installer";
 
@@ -465,7 +466,11 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 				t("settings.dictionary.placeholder"),
 				[],
 				{},
-				dictionaryHooks(this.plugin, () => this.reloadDictionary?.()),
+				dictionaryHooks(
+					this.plugin,
+					() => this.reloadDictionary?.(),
+					(words) => new WordTypeModal(this.app, this.plugin, words).open(),
+				),
 			),
 			{
 				name: t("settings.dictionary.share"),
@@ -560,6 +565,15 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 					for (const value of sortedEntries(values)) {
 						const item = list.createDiv({ cls: "grammalecte-list-item", attr: { role: "listitem" } });
 						item.createSpan({ cls: "grammalecte-list-value", text: value });
+						const { edit } = hooks;
+						if (edit) {
+							const type = item.createEl("button", {
+								cls: "clickable-icon grammalecte-list-edit",
+								attr: { type: "button", "aria-label": t("wordModal.open", { value }) },
+							});
+							setIcon(type, "tag");
+							type.addEventListener("click", () => edit(value));
+						}
 						const remove = item.createEl("button", {
 							cls: "clickable-icon grammalecte-list-remove",
 							attr: { type: "button", "aria-label": t("settings.exceptions.remove", { value }) },
@@ -670,6 +684,16 @@ export class GrammalecteSettingTab extends PluginSettingTab {
 						button.buttonEl.setAttribute("aria-label", t("settings.exceptions.addTo", { name }));
 						button.setButtonText(t("settings.exceptions.add")).onClick(() => addTyped(true));
 					});
+				const { editAll } = hooks;
+				if (editAll) {
+					setting.addButton((button) => {
+						button.setButtonText(t("wordModal.all")).onClick(() => {
+							// What is typed goes in first, so that it can be qualified too.
+							addPending();
+							editAll();
+						});
+					});
+				}
 			},
 		};
 	}

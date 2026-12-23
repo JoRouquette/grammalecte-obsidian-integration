@@ -2,7 +2,7 @@ import type { Plugin } from "obsidian";
 import type { CheckOptions, Issue, Provider, RawGrammarError, RawSpellingError } from "../types";
 import { nfcRangeMapper } from "../offsets";
 import { toIssue } from "../types";
-import { ENGINE_DATA, ENGINE_SCRIPTS } from "../engine/files";
+import { DICTIONARY_BUILDER, ENGINE_DATA, ENGINE_SCRIPTS } from "../engine/files";
 import { readVerifiedEngine } from "../engine/installer";
 import { EngineRunner } from "../engine/runner";
 
@@ -58,6 +58,8 @@ export class JsProvider implements Provider {
 		const decoder = new TextDecoder();
 		const text = (file: string): string => decoder.decode(files[file]);
 		const sources = ENGINE_SCRIPTS.map(text);
+		// After the other graphspell files, which it builds upon.
+		if (files[DICTIONARY_BUILDER]) sources.push(text(DICTIONARY_BUILDER));
 		const data: Record<string, string> = {};
 		for (const file of ENGINE_DATA) {
 			const name = file.split("/").pop();

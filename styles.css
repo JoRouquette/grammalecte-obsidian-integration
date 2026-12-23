@@ -543,12 +543,19 @@ body.grammalecte-spelling-solid .grammalecte-issue-spelling {
 	font-size: var(--font-ui-small);
 }
 
-.grammalecte-list-remove {
+.grammalecte-list-edit {
+	margin-inline-start: auto;
+}
+
+.grammalecte-list-remove,
+.grammalecte-list-edit {
 	color: var(--text-muted);
 }
 
 .grammalecte-list-remove:hover,
-.grammalecte-list-remove:focus-visible {
+.grammalecte-list-remove:focus-visible,
+.grammalecte-list-edit:hover,
+.grammalecte-list-edit:focus-visible {
 	color: var(--text-normal);
 }
 
@@ -561,7 +568,8 @@ body.grammalecte-spelling-solid .grammalecte-issue-spelling {
 	gap: var(--size-4-2);
 }
 
-.is-mobile .grammalecte-list-remove {
+.is-mobile .grammalecte-list-remove,
+.is-mobile .grammalecte-list-edit {
 	min-width: 44px;
 	min-height: 44px;
 }

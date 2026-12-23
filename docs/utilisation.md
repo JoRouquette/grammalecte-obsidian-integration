@@ -195,6 +195,15 @@ Les mots jamais signalés comme mal orthographiés sont enregistrés dans `dicti
 
 Aucun mot du dictionnaire n'est envoyé au serveur Grammalecte en plus du texte de la note vérifiée : le filtrage se fait dans le plugin.
 
+### Types des mots
+
+Un mot accepté n'est plus signalé, mais Grammalecte ne sait pas comment l'accorder. Le bouton à étiquette d'un mot, ou **Qualifier les mots** pour tous ceux qui ne le sont pas encore, permet de lui donner un type : nom, adjectif, adverbe, prénom ou personnage, lieu, verbe. Les formes régulières sont proposées et se corrigent avant d'enregistrer.
+
+- **Moteur intégré seulement.** Avec un serveur, les types n'ont aucun effet sur la grammaire ; les formes saisies restent acceptées à l'orthographe.
+- **Réinstallez le moteur** s'il a été installé par une version précédente : il lui manque le compilateur de dictionnaire.
+- **Verbes** : saisissez les formes voulues (infinitif, présent, participe passé). Elles ne sont pas conjuguées, les autres temps restent signalés et les corrections proposées autour d'un verbe ajouté sont souvent médiocres.
+- Un adjectif ajouté mal accordé est parfois signalé sans proposition.
+
 ### Forme et couleurs des soulignements
 
 La forme de chaque type se règle dans **Appearance** : ondulé, pointillé ou continu (une nouvelle installation souligne la grammaire en pointillé et l'orthographe en ondulé ; une installation qui avait déjà enregistré des réglages garde l'ondulé). Le soulignement est dessiné à partir d'une image : ses couleurs sont donc des variables

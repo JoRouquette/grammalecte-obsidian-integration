@@ -12,6 +12,7 @@ export const ENGINE_GLUE = String.raw`
 var __data = {};
 var __spellChecker = null;
 var __optionsKey = "";
+var __wordsKey = "[]";
 
 function __loadFile (path) {
 	var name = String(path).split("/").pop();
@@ -46,8 +47,48 @@ function __setOptions (gcOptions) {
 	}
 }
 
+function __setWords (words) {
+	var key = JSON.stringify(words || []);
+	if (key === __wordsKey) {
+		return;
+	}
+	__wordsKey = key;
+	// Engines installed without the builder check as before.
+	if (typeof DAWG !== "function") {
+		return;
+	}
+	var built = false;
+	if (words && words.length > 0) {
+		// The builder prints what it reads: nothing of the dictionary goes to the console.
+		var log = console.log;
+		console.log = function () {};
+		try {
+			// The builder calls it unbound, which fails under "use strict" for a form that does not
+			// hold its lemma, such as a conjugated verb.
+			if (typeof str_transform !== "undefined") {
+				str_transform.defineAffixCode = str_transform.defineAffixCode.bind(str_transform);
+			}
+			__spellChecker.setPersonalDictionary(new DAWG(words, "A", "fr", "French", "perso").createBinaryJSON());
+			built = true;
+		} catch (error) {
+			console.error("Grammalecte: cannot build the personal dictionary", error && error.name);
+		} finally {
+			console.log = log;
+		}
+	}
+	if (!built) {
+		__spellChecker.deactivatePersonalDictionary();
+	}
+	// Morphologies are cached by word, whatever dictionary gave them.
+	if (__spellChecker._dMorphologies) {
+		__spellChecker._dMorphologies.clear();
+		__spellChecker._dLemmas.clear();
+	}
+}
+
 function __check (text, options) {
 	__setOptions(options.gcOptions);
+	__setWords(options.words);
 	var results = [];
 	var offset = 0;
 	// Offsets stay in the caller's text: only each paragraph is normalized, and the
